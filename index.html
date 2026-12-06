@@ -1,0 +1,1792 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Shadow Master</title>
+<meta name="description" content="Turn a sculpture of blocks until its shadow becomes a heart, a cat or a ship. 100 calm 3D puzzles.">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<script>window.SM_PORTAL = "web"; window.SM_VERSION = "1.0.0";</script>
+</head>
+<body>
+<style>
+/* Layout: full-bleed lit room; menu = title top + actions bottom; in play a slim top bar and one bottom meter; sheets rise from the bottom */
+:root {
+  --bg: #e4dfee;
+  --fg: #251f3a;
+  --muted: #5d5577;
+  --accent: #d4553a;
+  --on-accent: #ffffff;
+  --panel: rgba(255, 255, 255, 0.72);
+  --panel-solid: #f7f4fb;
+  --line: rgba(37, 31, 58, 0.12);
+  --star-off: rgba(37, 31, 58, 0.18);
+  --wall: #efe9f5;
+  --floor: #d6cde6;
+  --sky: #b4adf0;
+  --ground: #e8c6b2;
+  --ambient: 1.5;
+  --font-cjk: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK JP", "Noto Sans CJK KR";
+  --font-display: "Sora", "Avenir Next", "Segoe UI", system-ui, var(--font-cjk), sans-serif;
+  --font-ui: "Manrope", "Avenir Next", "Segoe UI", system-ui, var(--font-cjk), sans-serif;
+  --radius: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14121d; --fg: #eeeaf8; --muted: #a8a1c3; --accent: #ff8a65; --on-accent: #1b1425;
+    --panel: rgba(27, 24, 39, 0.74); --panel-solid: #1d1a29; --line: rgba(238, 234, 248, 0.12); --star-off: rgba(238, 234, 248, 0.2);
+    --wall: #6a6290; --floor: #3a3452; --sky: #7a6fd0; --ground: #5a3a48; --ambient: 0.85;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14121d; --fg: #eeeaf8; --muted: #a8a1c3; --accent: #ff8a65; --on-accent: #1b1425;
+  --panel: rgba(27, 24, 39, 0.74); --panel-solid: #1d1a29; --line: rgba(238, 234, 248, 0.12); --star-off: rgba(238, 234, 248, 0.2);
+  --wall: #6a6290; --floor: #3a3452; --sky: #7a6fd0; --ground: #5a3a48; --ambient: 0.85;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-ui); font-size: 15px; font-weight: 500; line-height: 1.4;
+  overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+#scene.dragging { cursor: grabbing; }
+svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.solid { fill: currentColor; stroke: none; }
+
+/* ---------- buttons ---------- */
+button {
+  font: 600 15px/1 var(--font-ui); color: var(--fg); letter-spacing: 0.005em;
+  background: var(--panel); border: 1px solid var(--line);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: transform .12s ease, border-color .15s ease, background .15s ease;
+}
+button:hover { border-color: var(--muted); }
+button:active { transform: scale(0.96); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { cursor: default; opacity: .55; }
+button:disabled:active { transform: none; }
+.icon-btn { width: 44px; padding: 0; position: relative; }
+.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.primary:hover { border-color: transparent; filter: brightness(1.05); }
+.badge {
+  position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+  background: var(--accent); color: var(--on-accent); font: 700 11px/20px var(--font-ui); text-align: center;
+  display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--panel-solid);
+}
+.badge svg.i { width: 10px; height: 10px; }
+
+/* ---------- play HUD ---------- */
+.hud {
+  position: fixed; left: 0; right: 0; pointer-events: none; z-index: 4;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  transition: opacity .35s ease;
+}
+.hud > * { pointer-events: auto; }
+.top { top: 0; padding-block: calc(env(safe-area-inset-top, 0px) + 14px) 0; }
+.bottom { bottom: 0; padding-block: 0 calc(env(safe-area-inset-bottom, 0px) + 16px); flex-direction: column; gap: 10px; }
+.cluster { display: flex; align-items: center; gap: 8px; }
+.levelbox { display: flex; flex-direction: column; gap: 5px; padding-left: 4px; min-width: 0; }
+.levelbox .lvl { font: 600 15px/1 var(--font-display); letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.levelbox .lvl span { color: var(--muted); font-weight: 400; }
+.tier { display: flex; gap: 3px; }
+.tier i { width: 12px; height: 3px; border-radius: 2px; background: var(--line); }
+.tier i.on { background: var(--accent); }
+
+.meter {
+  width: min(440px, 100%); background: var(--panel); border: 1px solid var(--line);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border-radius: var(--radius); padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 10px;
+}
+.meter .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.label { font: 700 11px/1 var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.pct { font: 400 20px/1 var(--font-display); font-variant-numeric: tabular-nums; min-width: 3.2ch; text-align: right; }
+.track { height: 6px; border-radius: 3px; background: var(--line); position: relative; overflow: hidden; }
+.fill { position: absolute; inset: 0 auto 0 0; width: 0%; background: var(--accent); border-radius: 3px; transition: width .12s linear; }
+.goal { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--fg); opacity: .45; }
+.axes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font: 600 12px/1 var(--font-ui); transition: background .15s, color .15s; }
+.chip svg.i { width: 14px; height: 14px; }
+.chip.on { color: var(--fg); border-color: var(--muted); }
+.chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tip { font-size: 13px; color: var(--muted); text-align: center; text-wrap: balance; background: var(--panel); padding: 6px 12px; border-radius: 999px; max-width: 100%; }
+
+/* ---------- win card ---------- */
+.card {
+  position: fixed; z-index: 6; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  transform: translate(-50%, 24px); opacity: 0; pointer-events: none;
+  transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .4s;
+  width: min(440px, calc(100% - 32px));
+  background: var(--panel); border: 1px solid var(--line);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-radius: 22px; padding: 18px 18px 18px 22px; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+}
+.card.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.card .text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.card .name { font: 300 30px/1.05 var(--font-display); letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.stars { display: flex; gap: 4px; color: var(--star-off); }
+.stars svg.i { width: 18px; height: 18px; }
+.stars .on { color: var(--accent); }
+.card .btns { display: flex; gap: 8px; align-items: center; flex: none; }
+
+/* ---------- main menu ---------- */
+.menu {
+  position: fixed; inset: 0; z-index: 8; display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: calc(env(safe-area-inset-top, 0px) + 9vh) calc(env(safe-area-inset-bottom, 0px) + 28px);
+  pointer-events: none; transition: opacity .4s ease;
+}
+.menu > * { pointer-events: auto; }
+.menu[hidden] { display: none; }
+.wordmark { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.wordmark h1 { margin: 0; font: 300 clamp(40px, 9vw, 72px)/0.95 var(--font-display); letter-spacing: -0.045em; text-wrap: balance; }
+.wordmark h1 b { font-weight: 600; }
+.wordmark p { margin: 0; color: var(--muted); font-size: 15px; letter-spacing: 0.01em; }
+.menu .actions { display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: min(320px, 100%); }
+.menu .actions .big { height: 56px; font-size: 17px; }
+.menu .actions .big small { font-weight: 500; opacity: .8; font-size: 14px; }
+.menu .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+body.in-menu .hud, body.in-menu .guide { opacity: 0; pointer-events: none; }
+body.in-menu .hud > * { pointer-events: none; }
+body:not(.in-menu) .menu { opacity: 0; pointer-events: none; }
+body:not(.in-menu) .menu > * { pointer-events: none; }
+.bottom.hide { opacity: 0; }
+.bottom.hide > * { pointer-events: none; }
+
+/* ---------- sheets ---------- */
+.sheet {
+  position: fixed; inset: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 55%, transparent);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px));
+}
+.sheet[hidden] { display: none; }
+.sheet .inner {
+  width: min(560px, 100%); max-height: 82%; overflow: auto; background: var(--panel-solid);
+  border: 1px solid var(--line); border-bottom: 0; border-radius: 24px 24px 0 0;
+  padding: 20px 20px calc(env(safe-area-inset-bottom, 0px) + 22px);
+  display: flex; flex-direction: column; gap: 18px; animation: rise .32s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes rise { from { transform: translateY(30px); opacity: 0; } }
+.sheet header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sheet h2 { margin: 0; font: 400 22px/1.1 var(--font-display); letter-spacing: -0.02em; }
+.section { display: flex; flex-direction: column; gap: 10px; }
+.chapter-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.chapter-head .count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 8px; }
+.lv {
+  height: 56px; padding: 0; border-radius: 14px; flex-direction: column; gap: 4px;
+  font: 600 16px/1 var(--font-display); font-variant-numeric: tabular-nums; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.lv .mini { display: flex; gap: 1px; color: var(--star-off); }
+.lv .mini svg.i { width: 9px; height: 9px; }
+.lv .mini .on { color: var(--accent); }
+.lv.done { border-color: var(--muted); }
+.lv.now { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lv:disabled { opacity: .45; }
+.lv:disabled svg.i { width: 14px; height: 14px; }
+.list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.list button { width: 100%; height: 52px; border: 0; border-radius: 0; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; justify-content: space-between; padding: 0 16px; font-weight: 600; }
+.list button + button { border-top: 1px solid var(--line); }
+.list button[role="radio"][aria-checked="true"] { color: var(--accent); }
+.list button:active { transform: none; background: var(--line); }
+.check { width: 18px; height: 18px; visibility: hidden; }
+[aria-checked="true"] .check { visibility: visible; }
+.switch { width: 44px; height: 26px; border-radius: 13px; background: var(--line); position: relative; transition: background .2s; flex: none; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--panel-solid); box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+[aria-checked="true"] .switch { background: var(--accent); }
+[aria-checked="true"] .switch::after { transform: translateX(18px); }
+.danger { color: var(--accent); }
+.confirm { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
+.confirm[hidden] { display: none; }
+.confirm span { color: var(--muted); }
+.confirm .btns { display: flex; gap: 8px; }
+
+.fine { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); font-weight: 500; }
+.lead { margin: 0; font-size: 15px; line-height: 1.5; max-width: 60ch; }
+.policy { display: flex; flex-direction: column; gap: 14px; padding-top: 4px; border-top: 1px solid var(--line); }
+.policy h3 { margin: 0 0 4px; font: 700 12px/1.3 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.policy p { margin: 0; font-size: 14px; line-height: 1.55; max-width: 62ch; font-weight: 500; }
+.boot { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; transition: opacity .4s ease; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.boot.gone { opacity: 0; pointer-events: none; }
+.boot p { margin: 0; max-width: 40ch; text-align: center; line-height: 1.5; }
+.adstep { display: flex; flex-direction: column; gap: 14px; }
+.adstep[hidden] { display: none; }
+.adstep p { margin: 0; color: var(--muted); line-height: 1.5; max-width: 52ch; font-weight: 500; }
+.adrow { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.adfake { height: 170px; border-radius: 16px; border: 1px dashed var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--muted); }
+.spinner { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- gesture guide ---------- */
+.guide {
+  position: fixed; left: 50%; top: 56%; transform: translate(-50%, -50%); z-index: 5; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(320px, calc(100% - 32px));
+  transition: opacity .35s ease;
+}
+.guide[hidden] { display: none; }
+.guide .pad { position: relative; width: 150px; height: 150px; }
+.guide .pad::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px dashed var(--accent); opacity: .55; }
+.guide.g-y .pad::before { inset: 66px 0; border-radius: 10px; }
+.guide.g-x .pad::before { inset: 0 66px; border-radius: 10px; }
+.finger {
+  position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.g-y .finger { animation: swipeY 1.6s ease-in-out infinite; }
+.g-x .finger { animation: swipeX 1.6s ease-in-out infinite; }
+.g-free .finger { animation: swipeFree 2.4s linear infinite; }
+@keyframes swipeY { 0%,100% { transform: translateX(-55px); } 50% { transform: translateX(55px); } }
+@keyframes swipeX { 0%,100% { transform: translateY(-55px); } 50% { transform: translateY(55px); } }
+@keyframes swipeFree { 0% { transform: rotate(0deg) translateX(58px) rotate(0deg); } 100% { transform: rotate(360deg) translateX(58px) rotate(-360deg); } }
+.guide p { margin: 0; text-align: center; font-size: 15px; font-weight: 600; text-wrap: balance; background: var(--panel-solid); color: var(--fg); padding: 10px 16px; border-radius: 14px; border: 1px solid var(--line); }
+
+@media (max-width: 420px) {
+  .card { flex-direction: column; align-items: stretch; }
+  .card .btns { justify-content: stretch; }
+  .card .btns .primary { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, .fill, .hud, .menu, button { transition: none; }
+  .finger, .sheet .inner { animation: none !important; }
+}
+</style>
+
+<canvas id="scene"></canvas>
+
+<!-- shown until the first frame is drawn -->
+<div class="boot" id="boot"><span class="spinner"></span><p id="bootError" hidden></p></div>
+
+<!-- main menu -->
+<div class="menu" id="menu">
+  <div class="wordmark">
+    <h1 id="wordmark"><span>Shadow</span> <b>Master</b></h1>
+    <p id="tagline">A puzzle of light and shadow</p>
+  </div>
+  <div class="actions">
+    <button id="playBtn" class="primary big" type="button"></button>
+    <div class="row2">
+      <button id="menuLevels" type="button"></button>
+      <button id="menuSettings" type="button"></button>
+    </div>
+  </div>
+</div>
+
+<!-- play HUD -->
+<div class="hud top">
+  <div class="cluster">
+    <button id="homeBtn" class="icon-btn" type="button"></button>
+    <div class="levelbox">
+      <div class="lvl" id="lvl"></div>
+      <div class="tier" id="tier"></div>
+    </div>
+  </div>
+  <div class="cluster">
+    <button id="hintBtn" class="icon-btn" type="button"></button>
+    <button id="restartBtn" class="icon-btn" type="button"></button>
+    <button id="levelsBtn" class="icon-btn" type="button"></button>
+  </div>
+</div>
+
+<div class="guide" id="guide" hidden>
+  <div class="pad"><span class="finger"></span></div>
+  <p id="guideText"></p>
+</div>
+
+<div class="hud bottom" id="bottom">
+  <div class="meter">
+    <div class="row">
+      <span class="label" id="matchLabel"></span>
+      <div class="axes"><span class="chip" id="axY"></span><span class="chip" id="axX"></span></div>
+      <span class="pct" id="pct">0%</span>
+    </div>
+    <div class="track"><div class="fill" id="fill"></div><div class="goal" id="goal"></div></div>
+  </div>
+  <div class="tip" id="tip"></div>
+</div>
+
+<div class="card" id="card" role="status">
+  <div class="text">
+    <div class="label" id="cardEyebrow"></div>
+    <div class="name" id="cardName"></div>
+    <div class="stars" id="cardStars"></div>
+  </div>
+  <div class="btns">
+    <button id="replayBtn" class="icon-btn" type="button"></button>
+    <button id="nextBtn" class="primary" type="button"></button>
+  </div>
+</div>
+
+<!-- levels -->
+<div class="sheet" id="levelsSheet" hidden>
+  <div class="inner">
+    <header><h2 id="levelsTitle"></h2><button class="icon-btn close" type="button"></button></header>
+    <div id="chapters" class="section"></div>
+  </div>
+</div>
+
+<!-- settings -->
+<div class="sheet" id="settingsSheet" hidden>
+  <div class="inner">
+    <header><h2 id="settingsTitle"></h2><button class="icon-btn close" type="button"></button></header>
+    <div class="section">
+      <div class="label" id="langLabel"></div>
+      <div class="list" id="langList" role="radiogroup"></div>
+    </div>
+    <div class="section">
+      <div class="label" id="prefsLabel"></div>
+      <div class="list">
+        <button id="soundRow" type="button" role="switch" aria-checked="true"><span id="soundText"></span><span class="switch"></span></button>
+        <button id="resetRow" type="button" class="danger"><span id="resetText"></span></button>
+      </div>
+      <div class="confirm" id="resetConfirm" hidden>
+        <span id="resetAsk"></span>
+        <div class="btns"><button id="resetNo" type="button"></button><button id="resetYes" class="primary" type="button"></button></div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="label" id="aboutLabel"></div>
+      <div class="list">
+        <button id="privacyRow" type="button"><span id="privacyText"></span><span id="privacyChevron"></span></button>
+      </div>
+      <p class="fine" id="aboutFine"></p>
+    </div>
+  </div>
+</div>
+
+<!-- privacy policy -->
+<div class="sheet" id="privacySheet" hidden>
+  <div class="inner">
+    <header><h2 id="privacyTitle"></h2><button class="icon-btn close" type="button"></button></header>
+    <p class="lead" id="privacyLead"></p>
+    <div class="policy" id="policy" lang="en"></div>
+</div>
+
+<!-- rewarded ad (demo) -->
+<div class="sheet" id="adSheet" hidden>
+  <div class="inner">
+    <div id="adStep1" class="adstep">
+      <h2 id="adTitle" style="margin:0;font:400 22px/1.1 var(--font-display);letter-spacing:-0.02em"></h2>
+      <p id="adBody"></p>
+      <div class="adrow"><button id="adCancel" type="button"></button><button id="adWatch" class="primary" type="button"></button></div>
+    </div>
+    <div id="adStep2" class="adstep" hidden>
+      <div class="adfake"><span class="spinner"></span><span id="adPlaying"></span></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from './vendor/three.module.min.js';
+import { platform } from './js/platform.js';
+platform.init();
+
+// =====================================================================
+// Icons (inline SVG, drawn on a 24px grid)
+// =====================================================================
+const ICONS = {
+  home: '<path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9.5h4.5V15h3v4.5H18V10"/>',
+  hint: '<path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3h5c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/>',
+  restart: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  turn: '<path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/>',
+  tilt: '<path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/>',
+  free: '<path d="M12 4v16M4 12h16M9.5 6.5 12 4l2.5 2.5M9.5 17.5 12 20l2.5-2.5M6.5 9.5 4 12l2.5 2.5M17.5 9.5 20 12l-2.5 2.5"/>',
+  play: '<path class="f" d="M8 5.5v13l10.5-6.5z"/>',
+  star: '<path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.5l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>',
+  lock: '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  next: '<path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+};
+const FILLED = new Set(['play', 'star']);
+function icon(name, extra = '') {
+  return `<svg class="i ${FILLED.has(name) ? 'solid' : ''} ${extra}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+}
+
+// =====================================================================
+// Languages: English is the source; each language is one block
+// =====================================================================
+const I18N = {
+  en: {
+    _name: "English",
+    title: "Shadow Master",
+    tagline: "A puzzle of light and shadow",
+    play: "Play",
+    continue: "Continue",
+    levelShort: "Level {n}",
+    levels: "Levels",
+    settings: "Settings",
+    home: "Menu",
+    hint: "Hint",
+    restart: "Restart level",
+    close: "Close",
+    match: "Match",
+    difficulty: "Difficulty",
+    level: "Level",
+    of: "of {t}",
+    turn: "Turn",
+    tilt: "Tilt",
+    free: "Free",
+    tipY: "Fit the shadow into the dashed outline.",
+    tipXY: "Turn left–right, tilt up–down. Stuck? Use a hint.",
+    tipFree: "Drag in any direction. Stuck? Use a hint.",
+    guideY: "Drag left and right to turn the object.",
+    guideX: "New move: drag up and down to tilt it.",
+    guideFree: "Now it spins freely. Drag in any direction.",
+    done: "Level {n} complete",
+    allDone: "All levels complete",
+    next: "Next",
+    again: "Play again",
+    replay: "Replay level",
+    ch1: "Tutorial",
+    ch2: "Turn and tilt",
+    ch3: "Free rotation",
+    ch4: "Deep sculptures",
+    ch5: "Master",
+    solvedCount: "{a} / {b}",
+    locked: "Locked",
+    language: "Language",
+    prefs: "Preferences",
+    sound: "Sound",
+    reset: "Reset progress",
+    resetAsk: "Erase all progress?",
+    cancel: "Cancel",
+    confirmReset: "Erase",
+    adTitle: "Out of hints",
+    adBody: "Watch a short video to get one hint. You also earn a free hint every five levels you solve.",
+    adWatch: "Watch video",
+    adCancel: "Not now",
+    adPlaying: "Video playing (demo)",
+    canvas: "A sculpture of blocks and its shadow on the wall",
+  },
+  tr: {
+    _name: "Türkçe",
+    title: "Gölge Ustası",
+    tagline: "Işık ve gölge bulmacası",
+    play: "Oyna",
+    continue: "Devam et",
+    levelShort: "Bölüm {n}",
+    levels: "Bölümler",
+    settings: "Ayarlar",
+    home: "Menü",
+    hint: "İpucu",
+    restart: "Bölümü yeniden başlat",
+    close: "Kapat",
+    match: "Uyum",
+    difficulty: "Zorluk",
+    level: "Bölüm",
+    of: "/ {t}",
+    turn: "Çevir",
+    tilt: "Eğ",
+    free: "Serbest",
+    tipY: "Gölgeyi kesikli çizgiye oturt.",
+    tipXY: "Sağa-sola çevir, yukarı-aşağı eğ. Takılırsan ipucu al.",
+    tipFree: "Her yöne sürükle. Takılırsan ipucu al.",
+    guideY: "Nesneyi çevirmek için sağa-sola sürükle.",
+    guideX: "Yeni hareket: eğmek için yukarı-aşağı sürükle.",
+    guideFree: "Artık serbestçe döner. Her yöne sürükle.",
+    done: "Bölüm {n} tamamlandı",
+    allDone: "Tüm bölümler bitti",
+    next: "Sonraki",
+    again: "Baştan oyna",
+    replay: "Bölümü tekrar oyna",
+    ch1: "Öğretici",
+    ch2: "Çevir ve eğ",
+    ch3: "Serbest dönüş",
+    ch4: "Derin heykeller",
+    ch5: "Usta",
+    solvedCount: "{a} / {b}",
+    locked: "Kilitli",
+    language: "Dil",
+    prefs: "Tercihler",
+    sound: "Ses",
+    reset: "İlerlemeyi sıfırla",
+    resetAsk: "Tüm ilerleme silinsin mi?",
+    cancel: "Vazgeç",
+    confirmReset: "Sil",
+    adTitle: "İpucun kalmadı",
+    adBody: "Kısa bir video izleyip bir ipucu kazan. Çözdüğün her beş bölümde bir de ücretsiz ipucu geliyor.",
+    adWatch: "Video izle",
+    adCancel: "Şimdi değil",
+    adPlaying: "Video oynuyor (demo)",
+    canvas: "Bloklardan bir heykel ve duvardaki gölgesi",
+  },
+  es: {
+    _name: "Español",
+    title: "Shadow Master",
+    tagline: "Un puzle de luz y sombra",
+    play: "Jugar",
+    continue: "Continuar",
+    levelShort: "Nivel {n}",
+    levels: "Niveles",
+    settings: "Ajustes",
+    home: "Menú",
+    hint: "Pista",
+    restart: "Reiniciar nivel",
+    close: "Cerrar",
+    match: "Encaje",
+    difficulty: "Dificultad",
+    level: "Nivel",
+    of: "de {t}",
+    turn: "Girar",
+    tilt: "Inclinar",
+    free: "Libre",
+    tipY: "Encaja la sombra en el contorno discontinuo.",
+    tipXY: "Gira de lado a lado, inclina arriba y abajo. ¿Te atascas? Usa una pista.",
+    tipFree: "Arrastra en cualquier dirección. ¿Te atascas? Usa una pista.",
+    guideY: "Arrastra hacia los lados para girar el objeto.",
+    guideX: "Nuevo movimiento: arrastra arriba y abajo para inclinarlo.",
+    guideFree: "Ahora gira libremente. Arrastra en cualquier dirección.",
+    done: "Nivel {n} completado",
+    allDone: "Todos los niveles completados",
+    next: "Siguiente",
+    again: "Jugar de nuevo",
+    replay: "Repetir nivel",
+    ch1: "Tutorial",
+    ch2: "Girar e inclinar",
+    ch3: "Rotación libre",
+    ch4: "Esculturas profundas",
+    ch5: "Maestro",
+    locked: "Bloqueado",
+    language: "Idioma",
+    prefs: "Preferencias",
+    sound: "Sonido",
+    reset: "Borrar progreso",
+    resetAsk: "¿Borrar todo el progreso?",
+    cancel: "Cancelar",
+    confirmReset: "Borrar",
+    adTitle: "Sin pistas",
+    adBody: "Mira un vídeo corto para conseguir una pista. También ganas una pista gratis por cada cinco niveles resueltos.",
+    adWatch: "Ver vídeo",
+    adCancel: "Ahora no",
+    adPlaying: "Reproduciendo vídeo (demo)",
+    canvas: "Una escultura de bloques y su sombra en la pared",
+  },
+  pt: {
+    _name: "Português",
+    title: "Shadow Master",
+    tagline: "Um quebra-cabeça de luz e sombra",
+    play: "Jogar",
+    continue: "Continuar",
+    levelShort: "Fase {n}",
+    levels: "Fases",
+    settings: "Configurações",
+    home: "Menu",
+    hint: "Dica",
+    restart: "Reiniciar fase",
+    close: "Fechar",
+    match: "Encaixe",
+    difficulty: "Dificuldade",
+    level: "Fase",
+    of: "de {t}",
+    turn: "Girar",
+    tilt: "Inclinar",
+    free: "Livre",
+    tipY: "Encaixe a sombra no contorno tracejado.",
+    tipXY: "Gire para os lados, incline para cima e para baixo. Travou? Use uma dica.",
+    tipFree: "Arraste em qualquer direção. Travou? Use uma dica.",
+    guideY: "Arraste para os lados para girar o objeto.",
+    guideX: "Novo movimento: arraste para cima e para baixo para incliná-lo.",
+    guideFree: "Agora ele gira livremente. Arraste em qualquer direção.",
+    done: "Fase {n} concluída",
+    allDone: "Todas as fases concluídas",
+    next: "Próxima",
+    again: "Jogar de novo",
+    replay: "Repetir fase",
+    ch1: "Tutorial",
+    ch2: "Girar e inclinar",
+    ch3: "Rotação livre",
+    ch4: "Esculturas profundas",
+    ch5: "Mestre",
+    locked: "Bloqueada",
+    language: "Idioma",
+    prefs: "Preferências",
+    sound: "Som",
+    reset: "Apagar progresso",
+    resetAsk: "Apagar todo o progresso?",
+    cancel: "Cancelar",
+    confirmReset: "Apagar",
+    adTitle: "Sem dicas",
+    adBody: "Assista a um vídeo curto para ganhar uma dica. Você também ganha uma dica grátis a cada cinco fases resolvidas.",
+    adWatch: "Assistir vídeo",
+    adCancel: "Agora não",
+    adPlaying: "Reproduzindo vídeo (demo)",
+    canvas: "Uma escultura de blocos e sua sombra na parede",
+  },
+  fr: {
+    _name: "Français",
+    title: "Shadow Master",
+    tagline: "Un puzzle d’ombre et de lumière",
+    play: "Jouer",
+    continue: "Continuer",
+    levelShort: "Niveau {n}",
+    levels: "Niveaux",
+    settings: "Réglages",
+    home: "Menu",
+    hint: "Indice",
+    restart: "Recommencer le niveau",
+    close: "Fermer",
+    match: "Précision",
+    difficulty: "Difficulté",
+    level: "Niveau",
+    of: "sur {t}",
+    turn: "Tourner",
+    tilt: "Incliner",
+    free: "Libre",
+    tipY: "Fais coïncider l’ombre avec le contour en pointillés.",
+    tipXY: "Tourne de côté, incline de haut en bas. Bloqué ? Prends un indice.",
+    tipFree: "Glisse dans n’importe quel sens. Bloqué ? Prends un indice.",
+    guideY: "Glisse à gauche et à droite pour faire tourner l’objet.",
+    guideX: "Nouveau geste : glisse vers le haut et le bas pour l’incliner.",
+    guideFree: "Il tourne maintenant librement. Glisse dans tous les sens.",
+    done: "Niveau {n} terminé",
+    allDone: "Tous les niveaux terminés",
+    next: "Suivant",
+    again: "Rejouer",
+    replay: "Rejouer le niveau",
+    ch1: "Tutoriel",
+    ch2: "Tourner et incliner",
+    ch3: "Rotation libre",
+    ch4: "Sculptures en profondeur",
+    ch5: "Maître",
+    locked: "Verrouillé",
+    language: "Langue",
+    prefs: "Préférences",
+    sound: "Son",
+    reset: "Effacer la progression",
+    resetAsk: "Effacer toute la progression ?",
+    cancel: "Annuler",
+    confirmReset: "Effacer",
+    adTitle: "Plus d’indices",
+    adBody: "Regarde une courte vidéo pour obtenir un indice. Tu gagnes aussi un indice gratuit tous les cinq niveaux résolus.",
+    adWatch: "Regarder la vidéo",
+    adCancel: "Pas maintenant",
+    adPlaying: "Vidéo en cours (démo)",
+    canvas: "Une sculpture de blocs et son ombre sur le mur",
+  },
+  de: {
+    _name: "Deutsch",
+    title: "Shadow Master",
+    tagline: "Ein Rätsel aus Licht und Schatten",
+    play: "Spielen",
+    continue: "Fortsetzen",
+    levelShort: "Level {n}",
+    levels: "Level",
+    settings: "Einstellungen",
+    home: "Menü",
+    hint: "Tipp",
+    restart: "Level neu starten",
+    close: "Schließen",
+    match: "Treffer",
+    difficulty: "Schwierigkeit",
+    level: "Level",
+    of: "von {t}",
+    turn: "Drehen",
+    tilt: "Kippen",
+    free: "Frei",
+    tipY: "Bring den Schatten genau auf den gestrichelten Umriss.",
+    tipXY: "Seitlich drehen, auf und ab kippen. Hängst du fest? Nimm einen Tipp.",
+    tipFree: "Zieh in jede Richtung. Hängst du fest? Nimm einen Tipp.",
+    guideY: "Zieh nach links und rechts, um das Objekt zu drehen.",
+    guideX: "Neue Bewegung: Zieh nach oben und unten, um es zu kippen.",
+    guideFree: "Jetzt dreht es sich frei. Zieh in jede Richtung.",
+    done: "Level {n} geschafft",
+    allDone: "Alle Level geschafft",
+    next: "Weiter",
+    again: "Nochmal",
+    replay: "Level wiederholen",
+    ch1: "Tutorial",
+    ch2: "Drehen und kippen",
+    ch3: "Freie Drehung",
+    ch4: "Tiefe Skulpturen",
+    ch5: "Meister",
+    locked: "Gesperrt",
+    language: "Sprache",
+    prefs: "Optionen",
+    sound: "Sound",
+    reset: "Fortschritt zurücksetzen",
+    resetAsk: "Gesamten Fortschritt löschen?",
+    cancel: "Abbrechen",
+    confirmReset: "Löschen",
+    adTitle: "Keine Tipps mehr",
+    adBody: "Sieh dir ein kurzes Video an und erhalte einen Tipp. Außerdem gibt es alle fünf gelösten Level einen Gratis-Tipp.",
+    adWatch: "Video ansehen",
+    adCancel: "Jetzt nicht",
+    adPlaying: "Video läuft (Demo)",
+    canvas: "Eine Skulptur aus Blöcken und ihr Schatten an der Wand",
+  },
+  it: {
+    _name: "Italiano",
+    title: "Shadow Master",
+    tagline: "Un rompicapo di luce e ombra",
+    play: "Gioca",
+    continue: "Continua",
+    levelShort: "Livello {n}",
+    levels: "Livelli",
+    settings: "Impostazioni",
+    home: "Menu",
+    hint: "Suggerimento",
+    restart: "Ricomincia il livello",
+    close: "Chiudi",
+    match: "Precisione",
+    difficulty: "Difficoltà",
+    level: "Livello",
+    of: "di {t}",
+    turn: "Ruota",
+    tilt: "Inclina",
+    free: "Libero",
+    tipY: "Fai combaciare l’ombra con il contorno tratteggiato.",
+    tipXY: "Ruota ai lati, inclina su e giù. Bloccato? Usa un suggerimento.",
+    tipFree: "Trascina in qualsiasi direzione. Bloccato? Usa un suggerimento.",
+    guideY: "Trascina a sinistra e a destra per ruotare l’oggetto.",
+    guideX: "Nuova mossa: trascina su e giù per inclinarlo.",
+    guideFree: "Ora ruota liberamente. Trascina in qualsiasi direzione.",
+    done: "Livello {n} completato",
+    allDone: "Tutti i livelli completati",
+    next: "Avanti",
+    again: "Gioca ancora",
+    replay: "Rigioca il livello",
+    ch1: "Tutorial",
+    ch2: "Ruota e inclina",
+    ch3: "Rotazione libera",
+    ch4: "Sculture in profondità",
+    ch5: "Maestro",
+    locked: "Bloccato",
+    language: "Lingua",
+    prefs: "Preferenze",
+    sound: "Audio",
+    reset: "Azzera i progressi",
+    resetAsk: "Cancellare tutti i progressi?",
+    cancel: "Annulla",
+    confirmReset: "Cancella",
+    adTitle: "Suggerimenti esauriti",
+    adBody: "Guarda un breve video per ottenere un suggerimento. Ne ricevi anche uno gratis ogni cinque livelli risolti.",
+    adWatch: "Guarda il video",
+    adCancel: "Non ora",
+    adPlaying: "Video in riproduzione (demo)",
+    canvas: "Una scultura di blocchi e la sua ombra sul muro",
+  },
+  ru: {
+    _name: "Русский",
+    title: "Shadow Master",
+    tagline: "Головоломка из света и тени",
+    play: "Играть",
+    continue: "Продолжить",
+    levelShort: "Уровень {n}",
+    levels: "Уровни",
+    settings: "Настройки",
+    home: "Меню",
+    hint: "Подсказка",
+    restart: "Начать уровень заново",
+    close: "Закрыть",
+    match: "Совпадение",
+    difficulty: "Сложность",
+    level: "Уровень",
+    of: "из {t}",
+    turn: "Вращение",
+    tilt: "Наклон",
+    free: "Свободно",
+    tipY: "Совместите тень с пунктирным контуром.",
+    tipXY: "Вращайте в стороны, наклоняйте вверх и вниз. Застряли? Возьмите подсказку.",
+    tipFree: "Тяните в любом направлении. Застряли? Возьмите подсказку.",
+    guideY: "Тяните влево и вправо, чтобы вращать объект.",
+    guideX: "Новое движение: тяните вверх и вниз, чтобы наклонить его.",
+    guideFree: "Теперь он вращается свободно. Тяните в любую сторону.",
+    done: "Уровень {n} пройден",
+    allDone: "Все уровни пройдены",
+    next: "Далее",
+    again: "Играть снова",
+    replay: "Переиграть уровень",
+    ch1: "Обучение",
+    ch2: "Вращение и наклон",
+    ch3: "Свободное вращение",
+    ch4: "Объёмные скульптуры",
+    ch5: "Мастер",
+    locked: "Закрыто",
+    language: "Язык",
+    prefs: "Параметры",
+    sound: "Звук",
+    reset: "Сбросить прогресс",
+    resetAsk: "Удалить весь прогресс?",
+    cancel: "Отмена",
+    confirmReset: "Удалить",
+    adTitle: "Подсказки закончились",
+    adBody: "Посмотрите короткое видео и получите подсказку. А за каждые пять пройденных уровней даётся бесплатная подсказка.",
+    adWatch: "Смотреть видео",
+    adCancel: "Не сейчас",
+    adPlaying: "Идёт видео (демо)",
+    canvas: "Скульптура из блоков и её тень на стене",
+  },
+  ja: {
+    _name: "日本語",
+    title: "Shadow Master",
+    tagline: "光と影のパズル",
+    play: "プレイ",
+    continue: "続きから",
+    levelShort: "ステージ {n}",
+    levels: "ステージ",
+    settings: "設定",
+    home: "メニュー",
+    hint: "ヒント",
+    restart: "やり直す",
+    close: "閉じる",
+    match: "一致度",
+    difficulty: "難易度",
+    level: "ステージ",
+    of: "/ {t}",
+    turn: "回転",
+    tilt: "傾き",
+    free: "自由",
+    tipY: "影を点線の形に合わせよう。",
+    tipXY: "左右で回転、上下で傾けよう。困ったらヒントを使おう。",
+    tipFree: "好きな方向にドラッグ。困ったらヒントを使おう。",
+    guideY: "左右にドラッグしてブロックを回そう。",
+    guideX: "新しい操作：上下にドラッグして傾けよう。",
+    guideFree: "自由に回転できるようになったよ。好きな方向にドラッグしてみよう。",
+    done: "ステージ {n} クリア",
+    allDone: "全ステージクリア",
+    next: "次へ",
+    again: "もう一度遊ぶ",
+    replay: "もう一度挑戦",
+    ch1: "チュートリアル",
+    ch2: "回転と傾き",
+    ch3: "自由回転",
+    ch4: "奥行きのある彫刻",
+    ch5: "マスター",
+    locked: "ロック中",
+    language: "言語",
+    prefs: "オプション",
+    sound: "サウンド",
+    reset: "データをリセット",
+    resetAsk: "すべてのデータを消去しますか？",
+    cancel: "キャンセル",
+    confirmReset: "消去",
+    adTitle: "ヒントがありません",
+    adBody: "短い動画を見るとヒントが1つもらえます。5ステージクリアするごとに、無料ヒントも1つもらえます。",
+    adWatch: "動画を見る",
+    adCancel: "あとで",
+    adPlaying: "動画再生中（デモ）",
+    canvas: "ブロックの彫刻と壁に映る影",
+  },
+  ko: {
+    _name: "한국어",
+    title: "Shadow Master",
+    tagline: "빛과 그림자의 퍼즐",
+    play: "플레이",
+    continue: "이어하기",
+    levelShort: "스테이지 {n}",
+    levels: "스테이지",
+    settings: "설정",
+    home: "메뉴",
+    hint: "힌트",
+    restart: "다시 시작",
+    close: "닫기",
+    match: "일치도",
+    difficulty: "난이도",
+    level: "스테이지",
+    of: "/ {t}",
+    turn: "회전",
+    tilt: "기울기",
+    free: "자유",
+    tipY: "그림자를 점선 모양에 맞추세요.",
+    tipXY: "좌우로 돌리고 위아래로 기울이세요. 막히면 힌트를 쓰세요.",
+    tipFree: "아무 방향으로나 드래그하세요. 막히면 힌트를 쓰세요.",
+    guideY: "좌우로 드래그해서 블록을 돌리세요.",
+    guideX: "새로운 조작: 위아래로 드래그해서 기울이세요.",
+    guideFree: "이제 자유롭게 돌릴 수 있어요. 아무 방향으로나 드래그하세요.",
+    done: "스테이지 {n} 클리어",
+    allDone: "모든 스테이지 클리어",
+    next: "다음",
+    again: "다시 플레이",
+    replay: "스테이지 다시 하기",
+    ch1: "튜토리얼",
+    ch2: "회전과 기울기",
+    ch3: "자유 회전",
+    ch4: "깊이 있는 조형물",
+    ch5: "마스터",
+    locked: "잠김",
+    language: "언어",
+    prefs: "환경설정",
+    sound: "사운드",
+    reset: "진행 상황 초기화",
+    resetAsk: "모든 진행 상황을 지울까요?",
+    cancel: "취소",
+    confirmReset: "지우기",
+    adTitle: "힌트가 없어요",
+    adBody: "짧은 영상을 보면 힌트 1개를 받을 수 있어요. 5스테이지를 클리어할 때마다 무료 힌트도 1개 드려요.",
+    adWatch: "영상 보기",
+    adCancel: "나중에",
+    adPlaying: "영상 재생 중 (데모)",
+    canvas: "블록 조형물과 벽에 비친 그림자",
+  },
+};
+// about / privacy / error strings
+const VERSION = '1.0.0';
+const I18N_MORE = {
+  en: { about: 'About', privacy: 'Privacy policy', privacySummary: 'Your progress is saved only on this device. We don’t collect personal data.', policyNote: '', version: 'Version {v}',
+        noWebgl: 'This game needs 3D graphics (WebGL), which your browser has turned off or doesn’t support. Try another browser or turn on hardware acceleration.' },
+  tr: { about: 'Hakkında', privacy: 'Gizlilik politikası', privacySummary: 'İlerlemen yalnızca bu cihazda saklanır. Kişisel veri toplamıyoruz.', policyNote: 'Politikanın tam metni İngilizcedir.', version: 'Sürüm {v}',
+        noWebgl: 'Bu oyun 3B grafik (WebGL) gerektiriyor; tarayıcın bunu kapatmış ya da desteklemiyor. Başka bir tarayıcı dene ya da donanım hızlandırmayı aç.' },
+  es: { about: 'Acerca de', privacy: 'Política de privacidad', privacySummary: 'Tu progreso se guarda solo en este dispositivo. No recopilamos datos personales.', policyNote: 'La política completa está en inglés.', version: 'Versión {v}',
+        noWebgl: 'Este juego necesita gráficos 3D (WebGL) y tu navegador los tiene desactivados o no los admite. Prueba otro navegador o activa la aceleración por hardware.' },
+  pt: { about: 'Sobre', privacy: 'Política de privacidade', privacySummary: 'Seu progresso fica salvo só neste dispositivo. Não coletamos dados pessoais.', policyNote: 'A política completa está em inglês.', version: 'Versão {v}',
+        noWebgl: 'Este jogo precisa de gráficos 3D (WebGL), que seu navegador desativou ou não suporta. Tente outro navegador ou ative a aceleração de hardware.' },
+  fr: { about: 'À propos', privacy: 'Politique de confidentialité', privacySummary: 'Ta progression est enregistrée uniquement sur cet appareil. Nous ne collectons aucune donnée personnelle.', policyNote: 'La politique complète est en anglais.', version: 'Version {v}',
+        noWebgl: 'Ce jeu a besoin de graphismes 3D (WebGL), désactivés ou non pris en charge par ton navigateur. Essaie un autre navigateur ou active l’accélération matérielle.' },
+  de: { about: 'Über das Spiel', privacy: 'Datenschutz', privacySummary: 'Dein Fortschritt wird nur auf diesem Gerät gespeichert. Wir erheben keine personenbezogenen Daten.', policyNote: 'Die vollständige Erklärung ist auf Englisch.', version: 'Version {v}',
+        noWebgl: 'Dieses Spiel braucht 3D-Grafik (WebGL), die dein Browser deaktiviert hat oder nicht unterstützt. Probier einen anderen Browser oder aktiviere die Hardwarebeschleunigung.' },
+  it: { about: 'Informazioni', privacy: 'Informativa sulla privacy', privacySummary: 'I tuoi progressi restano salvati solo su questo dispositivo. Non raccogliamo dati personali.', policyNote: 'L’informativa completa è in inglese.', version: 'Versione {v}',
+        noWebgl: 'Questo gioco richiede la grafica 3D (WebGL), disattivata o non supportata dal tuo browser. Prova un altro browser o attiva l’accelerazione hardware.' },
+  ru: { about: 'Об игре', privacy: 'Политика конфиденциальности', privacySummary: 'Ваш прогресс хранится только на этом устройстве. Мы не собираем персональные данные.', policyNote: 'Полный текст политики — на английском.', version: 'Версия {v}',
+        noWebgl: 'Для игры нужна 3D-графика (WebGL), но ваш браузер её отключил или не поддерживает. Попробуйте другой браузер или включите аппаратное ускорение.' },
+  ja: { about: 'このゲームについて', privacy: 'プライバシーポリシー', privacySummary: '進行状況はこの端末にのみ保存されます。個人情報は収集しません。', policyNote: 'ポリシーの全文は英語です。', version: 'バージョン {v}',
+        noWebgl: 'このゲームには3Dグラフィックス（WebGL）が必要ですが、お使いのブラウザでは無効か非対応です。別のブラウザを使うか、ハードウェアアクセラレーションを有効にしてください。' },
+  ko: { about: '게임 정보', privacy: '개인정보 처리방침', privacySummary: '진행 상황은 이 기기에만 저장돼요. 개인 정보는 수집하지 않아요.', policyNote: '처리방침 전문은 영어로 되어 있어요.', version: '버전 {v}',
+        noWebgl: '이 게임은 3D 그래픽(WebGL)이 필요한데, 브라우저에서 꺼져 있거나 지원하지 않아요. 다른 브라우저를 쓰거나 하드웨어 가속을 켜 주세요.' },
+};
+const AD_FAIL = {
+  en: 'No video is available right now. Try again in a moment.',
+  tr: 'Şu an izlenecek video yok. Birazdan tekrar dene.',
+  es: 'Ahora mismo no hay ningún vídeo disponible. Inténtalo de nuevo en un momento.',
+  pt: 'Nenhum vídeo disponível agora. Tente de novo daqui a pouco.',
+  fr: 'Aucune vidéo disponible pour le moment. Réessaie dans un instant.',
+  de: 'Gerade ist kein Video verfügbar. Versuch es gleich noch einmal.',
+  it: 'Nessun video disponibile al momento. Riprova tra poco.',
+  ru: 'Сейчас нет доступных видео. Попробуйте чуть позже.',
+  ja: '現在、視聴できる動画がありません。しばらくしてからもう一度お試しください。',
+  ko: '지금은 볼 수 있는 영상이 없어요. 잠시 후 다시 시도해 주세요.',
+};
+for (const [l, o] of Object.entries(I18N_MORE)) Object.assign(I18N[l], o, { adFail: AD_FAIL[l] });
+const CREDITS = '3D rendering: three.js (MIT License) · Typefaces: Sora and Manrope (SIL Open Font License)';
+// Full policy, English. Contact line is filled from DEV_CONTACT.
+const DEV_CONTACT = 'Questions about this policy or the game: info@selenly.net';
+const POLICY = [
+  ['Last updated', 'December 5, 2026'],
+  ['Overview', 'Shadow Master is a single-player puzzle game. It is built to collect as little information as possible.'],
+  ['What the game stores', 'Your level progress, stars, number of hints, language and sound setting. This is saved only in your browser’s local storage on this device and is never sent to us. Clearing your browser data deletes it.'],
+  ['What we do not collect', 'The game has no accounts. It does not ask for or collect your name, email address, location, contacts or any other personal information.'],
+  ['Advertising', 'If you choose to watch a video to earn a hint, or play the game on a games website, that website or its advertising partners may show ads and may use cookies or similar technologies. That data is handled under their own privacy policies.'],
+  ['Children', 'The game does not knowingly collect personal information from anyone, including children under 13.'],
+  ['Changes', 'If this policy changes, the date at the top will be updated.'],
+];
+
+// shape ids (Turkish) and their names in every language, same order
+const SHAPE_IDS = ['Kalp','Ev','Kelebek','Kum saati','Taç','Yıldız','Mum','Bayrak','Balık','Çan','Kilit','Ördek','Kadeh','Uzaylı','Robot','Büyük kalp','Kulübe','Yelkenli','Çam','Kedi','Anahtar','Roket','Şemsiye','Kuş','Kale','Uçak','Çiçek','Kaplumbağa','Ay','Köpek','Balina','Gitar','Tavşan','Ayıcık','Gemi','Ağaç'];
+const SHAPE_NAMES = {
+  en: 'Heart|House|Butterfly|Hourglass|Crown|Star|Candle|Flag|Fish|Bell|Padlock|Duck|Goblet|Alien|Robot|Big heart|Cabin|Sailboat|Pine|Cat|Key|Rocket|Umbrella|Bird|Castle|Plane|Flower|Turtle|Moon|Dog|Whale|Guitar|Rabbit|Teddy bear|Ship|Tree',
+  tr: SHAPE_IDS.join('|'),
+  es: 'Corazón|Casa|Mariposa|Reloj de arena|Corona|Estrella|Vela|Bandera|Pez|Campana|Candado|Pato|Copa|Alienígena|Robot|Corazón grande|Cabaña|Velero|Pino|Gato|Llave|Cohete|Paraguas|Pájaro|Castillo|Avión|Flor|Tortuga|Luna|Perro|Ballena|Guitarra|Conejo|Osito|Barco|Árbol',
+  pt: 'Coração|Casa|Borboleta|Ampulheta|Coroa|Estrela|Vela|Bandeira|Peixe|Sino|Cadeado|Pato|Taça|Alienígena|Robô|Coração grande|Cabana|Veleiro|Pinheiro|Gato|Chave|Foguete|Guarda-chuva|Pássaro|Castelo|Avião|Flor|Tartaruga|Lua|Cachorro|Baleia|Violão|Coelho|Ursinho|Navio|Árvore',
+  fr: 'Cœur|Maison|Papillon|Sablier|Couronne|Étoile|Bougie|Drapeau|Poisson|Cloche|Cadenas|Canard|Coupe|Alien|Robot|Grand cœur|Cabane|Voilier|Sapin|Chat|Clé|Fusée|Parapluie|Oiseau|Château|Avion|Fleur|Tortue|Lune|Chien|Baleine|Guitare|Lapin|Nounours|Bateau|Arbre',
+  de: 'Herz|Haus|Schmetterling|Sanduhr|Krone|Stern|Kerze|Flagge|Fisch|Glocke|Vorhängeschloss|Ente|Kelch|Alien|Roboter|Großes Herz|Hütte|Segelboot|Tanne|Katze|Schlüssel|Rakete|Regenschirm|Vogel|Burg|Flugzeug|Blume|Schildkröte|Mond|Hund|Wal|Gitarre|Kaninchen|Teddybär|Schiff|Baum',
+  it: 'Cuore|Casa|Farfalla|Clessidra|Corona|Stella|Candela|Bandiera|Pesce|Campana|Lucchetto|Papera|Calice|Alieno|Robot|Cuore grande|Capanna|Barca a vela|Pino|Gatto|Chiave|Razzo|Ombrello|Uccello|Castello|Aereo|Fiore|Tartaruga|Luna|Cane|Balena|Chitarra|Coniglio|Orsetto|Nave|Albero',
+  ru: 'Сердце|Дом|Бабочка|Песочные часы|Корона|Звезда|Свеча|Флаг|Рыба|Колокол|Навесной замок|Утка|Кубок|Пришелец|Робот|Большое сердце|Хижина|Парусник|Ель|Кошка|Ключ|Ракета|Зонт|Птица|Крепость|Самолёт|Цветок|Черепаха|Луна|Собака|Кит|Гитара|Кролик|Мишка|Корабль|Дерево',
+  ja: 'ハート|家|チョウ|砂時計|王冠|星|ろうそく|旗|魚|鐘|南京錠|アヒル|ワイングラス|宇宙人|ロボット|大きなハート|小屋|ヨット|松の木|ネコ|カギ|ロケット|傘|鳥|城|飛行機|花|カメ|月|イヌ|クジラ|ギター|ウサギ|テディベア|船|木',
+  ko: '하트|집|나비|모래시계|왕관|별|양초|깃발|물고기|종|자물쇠|오리|와인잔|외계인|로봇|큰 하트|오두막|돛단배|소나무|고양이|열쇠|로켓|우산|새|성|비행기|꽃|거북이|달|강아지|고래|기타|토끼|곰인형|배|나무',
+};
+const LANGS = Object.keys(I18N);
+const STORE = 'shadow-master-v1';
+function detectLang() {
+  try { const l = localStorage.getItem(STORE + '-lang'); if (l && I18N[l]) return l; } catch (e) {}
+  for (const l of (navigator.languages || [navigator.language || 'en'])) {
+    const code = String(l).toLowerCase().slice(0, 2);
+    if (I18N[code]) return code;
+  }
+  return 'en';
+}
+let lang = detectLang();
+function t(key, vars = {}) {
+  const s = I18N[lang]?.[key] ?? I18N.en[key] ?? key;
+  return s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+}
+function shapeName(id) {
+  const i = SHAPE_IDS.indexOf(id);
+  const list = (SHAPE_NAMES[lang] || SHAPE_NAMES.en).split('|');
+  return i >= 0 ? (list[i] || SHAPE_NAMES.en.split('|')[i]) : id;
+}
+
+// =====================================================================
+// Shapes and the 100-level curve
+// =====================================================================
+const SMALL = [
+  ['Kalp', ['##.##','#####','#####','.###.','..#..']],
+  ['Ev', ['..#..','.###.','#####','##.##','##.##']],
+  ['Kelebek', ['#...#','##.##','.###.','##.##','#...#']],
+  ['Kum saati', ['#####','.###.','..#..','.###.','#####']],
+  ['Taç', ['#.#.#','#####','#####']],
+  ['Yıldız', ['..#..','#####','.###.','.#.#.']],
+  ['Mum', ['..#..','..#..','.###.','.###.','.###.']],
+  ['Bayrak', ['####','###.','#...','#...','#...']],
+  ['Balık', ['.##..#','######','.##..#']],
+  ['Çan', ['..#..','.###.','.###.','#####','..#..']],
+  ['Kilit', ['.###.','.#.#.','#####','##.##','#####']],
+  ['Ördek', ['.##...','####..','.#####','.#####','..###.']],
+  ['Kadeh', ['#####','#####','.###.','..#..','.###.']],
+  ['Uzaylı', ['.#.#.','#####','#.#.#','#####','#...#']],
+  ['Robot', ['.###.','#.#.#','.###.','#####','.#.#.']],
+];
+const BIG = [
+  ['Büyük kalp', ['.##.##.','#######','#######','.#####.','..###..','...#...']],
+  ['Kulübe', ['...#...','..###..','.#####.','#######','.##.##.','.##.##.','.#####.']],
+  ['Yelkenli', ['...#...','...##..','...###.','...####','...#...','#######','.#####.']],
+  ['Çam', ['...#...','..###..','.#####.','..###..','.#####.','#######','...#...']],
+  ['Kedi', ['#.....#','##...##','#######','#.###.#','#######','.##.##.','..###..']],
+  ['Anahtar', ['.###...','#...#..','#...#..','.###...','..#....','..###..','..#.##.']],
+  ['Roket', ['...#...','..###..','..#.#..','..###..','..###..','.#####.','.#...#.']],
+  ['Şemsiye', ['..###..','.#####.','#######','...#...','...#...','.#.#...','..#....']],
+  ['Kuş', ['.##....','###....','.####.#','..#####','..####.','...##..','...#...']],
+  ['Kale', ['#.#.#.#','#######','.#####.','.##.##.','.#####.','.#####.','#######']],
+  ['Uçak', ['...#...','..###..','#######','...#...','...#...','..###..']],
+  ['Çiçek', ['..#.#..','.#####.','..###..','...#...','##.#.##','.#####.','...#...']],
+  ['Kaplumbağa', ['..###..','.######','#######','.#####.','.#...#.']],
+  ['Ay', ['..###..','.##....','##.....','##.....','##.....','.##....','..###..']],
+  ['Köpek', ['#....#','##..##','######','#.##.#','######','.####.','..##..']],
+  ['Balina', ['#....##','##..###','#######','#######','.#####.']],
+  ['Gitar', ['....##','....#.','...#..','.###..','#####.','#####.','.###..']],
+  ['Tavşan', ['.#...#.','.#...#.','.#####.','##.#.##','#######','.#####.','..###..']],
+  ['Ayıcık', ['##...##','#######','.#####.','.#.#.#.','.#####.','..###..']],
+  ['Gemi', ['...#...','..##...','.###...','...#...','#######','.#####.','..###..']],
+  ['Ağaç', ['..###..','.#####.','#######','.#####.','...#...','...#...','..###..']],
+];
+const CHAPTERS = [
+  { from: 1,  to: 2,   title: 'ch1' },
+  { from: 3,  to: 9,   title: 'ch2' },
+  { from: 10, to: 30,  title: 'ch3' },
+  { from: 31, to: 60,  title: 'ch4' },
+  { from: 61, to: 100, title: 'ch5' },
+];
+const TOTAL = 100;
+const mirror = (g) => g.map(r => [...r].reverse().join(''));
+// axes: 'y' turn only · 'xy' turn + tilt, one axis per drag · 'free' any direction around the centre
+const EARLY = [
+  { shape: SMALL[0],  layers: 3, axes: 'y',  yaw: [80, 110], pitch: [0, 0],   win: 0.88, assist: 0.05, guide: 'y' },
+  { shape: SMALL[1],  layers: 3, axes: 'xy', yaw: [35, 55],  pitch: [40, 60], win: 0.88, assist: 0.05, guide: 'x' },
+  { shape: SMALL[2],  layers: 3, axes: 'xy', yaw: [60, 100], pitch: [25, 45], win: 0.88, assist: 0.04 },
+  { shape: SMALL[5],  layers: 3, axes: 'xy', yaw: [80, 130], pitch: [30, 50], win: 0.88, assist: 0.04 },
+  { shape: SMALL[8],  layers: 4, axes: 'xy', yaw: [90, 150], pitch: [30, 55], win: 0.89, assist: 0.03 },
+  { shape: SMALL[10], layers: 4, axes: 'xy', yaw: [100, 160],pitch: [35, 60], win: 0.89, assist: 0.03 },
+  { shape: BIG[3],    layers: 3, axes: 'xy', yaw: [100, 170],pitch: [35, 65], win: 0.89, assist: 0.03 },
+  { shape: BIG[6],    layers: 4, axes: 'xy', yaw: [110, 180],pitch: [40, 70], win: 0.9,  assist: 0.02 },
+  { shape: BIG[4],    layers: 4, axes: 'xy', yaw: [120, 180],pitch: [40, 75], win: 0.9,  assist: 0.02 },
+];
+const POOL = [...SMALL, ...BIG].filter(s => !EARLY.some(e => e.shape === s)).concat(EARLY.map(e => e.shape));
+function levelConfig(n) {
+  let c;
+  if (n <= EARLY.length) c = { ...EARLY[n - 1] };
+  else {
+    const k = n - 10;
+    c = { shape: POOL[k % POOL.length], flip: Math.floor(k / POOL.length) % 2 === 1, axes: 'free' };
+    if (n === 10) Object.assign(c, { layers: 3, yaw: [40, 60], pitch: [25, 40], roll: [10, 20], win: 0.88, assist: 0.05, guide: 'free' });
+    else if (n <= 30) Object.assign(c, { layers: 3, yaw: [45, 90], pitch: [25, 50], roll: [10, 30], win: 0.88, assist: 0.04 });
+    else if (n <= 60) Object.assign(c, { layers: 4, yaw: [60, 130], pitch: [30, 60], roll: [15, 45], win: 0.89, assist: 0.03 });
+    else Object.assign(c, { layers: 5, yaw: [80, 170], pitch: [35, 75], roll: [20, 60], win: 0.9, assist: 0.02 });
+  }
+  const grid = c.flip ? mirror(c.shape[1]) : c.shape[1];
+  const tier = CHAPTERS.findIndex(ch => n >= ch.from && n <= ch.to) + 1;
+  return { ...c, n, name: c.shape[0], grid, tier, roll: c.roll || [0, 0], seed: n * 7919 + 13 };
+}
+
+// =====================================================================
+// Scene
+// =====================================================================
+const L = 10, W = 14, H = 5, MASK = 64;   // light z, wall depth, target half-size, scoring resolution
+const canvas = document.getElementById('scene');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+catch (err) {
+  const p = document.getElementById('bootError');
+  document.querySelector('#boot .spinner').hidden = true;
+  p.textContent = t('noWebgl'); p.hidden = false;
+  throw err;
+}
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+const LOOK = new THREE.Vector3(0, 0.2, -5.5);
+const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 0.5);
+const fillLight = new THREE.DirectionalLight(0xffffff, 0.3);
+fillLight.position.set(6, 9, 6);
+scene.add(hemi, fillLight);
+
+const SPOT = 2.4;
+const spot = new THREE.SpotLight(0xfff1dc, SPOT, 0, Math.atan(6.8 / (L + W)), 0.45, 0);
+spot.position.set(0, 0, L);
+spot.target.position.set(0, 0, -W);
+spot.castShadow = true;
+spot.shadow.mapSize.set(2048, 2048);
+spot.shadow.camera.near = 2;
+spot.shadow.camera.far = 40;
+spot.shadow.bias = -0.0004;
+scene.add(spot, spot.target);
+
+const wallMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(80, 50), wallMat);
+wall.position.set(0, 4, -W); wall.receiveShadow = true; scene.add(wall);
+const floorMat = new THREE.MeshStandardMaterial({ roughness: 1 });
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 60), floorMat);
+floor.rotation.x = -Math.PI / 2; floor.position.set(0, -6.5, 10); floor.receiveShadow = true; scene.add(floor);
+
+const tCanvas = document.createElement('canvas');
+tCanvas.width = tCanvas.height = 1024;
+const tTex = new THREE.CanvasTexture(tCanvas);
+tTex.colorSpace = THREE.SRGBColorSpace;
+const tMat = new THREE.MeshBasicMaterial({ map: tTex, transparent: true, depthWrite: false });
+const targetPlane = new THREE.Mesh(new THREE.PlaneGeometry(2 * H, 2 * H), tMat);
+targetPlane.position.set(0, 0, -W + 0.02);
+scene.add(targetPlane);
+
+const maskScene = new THREE.Scene();
+maskScene.background = new THREE.Color(0x000000);
+const maskCam = new THREE.PerspectiveCamera(2 * Math.atan(H / (L + W)) * 180 / Math.PI, 1, 0.5, 60);
+maskCam.position.set(0, 0, L); maskCam.lookAt(0, 0, -W);
+const maskRT = new THREE.WebGLRenderTarget(MASK, MASK);
+const maskBuf = new Uint8Array(MASK * MASK * 4);
+const maskMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+const piece = new THREE.Group(), maskPiece = new THREE.Group();
+scene.add(piece); maskScene.add(maskPiece);
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+const PALETTES = {
+  light: ['#2f9e9a', '#f0b04a', '#e8705a', '#7b68d4', '#3f7fd0'],
+  dark:  ['#3cc2bc', '#f6c15c', '#ff7f66', '#9887ff', '#5b9cf0'],
+};
+let isDark = false;
+let cfg = null;
+const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function applyTheme() {
+  const th = document.documentElement.getAttribute('data-theme');
+  isDark = th ? th === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  renderer.setClearColor(new THREE.Color(cssVar('--bg')));
+  wallMat.color.set(cssVar('--wall'));
+  floorMat.color.set(cssVar('--floor'));
+  hemi.color.set(cssVar('--sky'));
+  hemi.groundColor.set(cssVar('--ground'));
+  hemi.intensity = parseFloat(cssVar('--ambient')) || 1;
+  fillLight.intensity = isDark ? 0.18 : 0.5;
+  piece.children.forEach(m => m.material.color.set(PALETTES[isDark ? 'dark' : 'light'][m.userData.layer % 5]));
+  if (cfg) drawTarget();
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => requestAnimationFrame(applyTheme));
+new MutationObserver(() => requestAnimationFrame(applyTheme)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
+
+let targetMask = null;
+let C = 0.42;
+function cells() {
+  const rows = cfg.grid.length, cols = Math.max(...cfg.grid.map(r => r.length));
+  const out = [];
+  cfg.grid.forEach((row, r) => [...row].forEach((ch, c) => {
+    if (ch === '#') out.push({ gx: c - (cols - 1) / 2, gy: (rows - 1) / 2 - r, r, c });
+  }));
+  return { out, rows, cols };
+}
+function buildLevel() {
+  piece.clear(); maskPiece.clear();
+  const { out, rows, cols } = cells();
+  C = Math.min(0.75, 2.94 / Math.max(rows, cols));
+  const DZ = C * 1.38;
+  const rand = rng(cfg.seed);
+  const half = (cfg.layers - 1) / 2;
+  const pal = PALETTES[isDark ? 'dark' : 'light'];
+  const layersFor = out.map((_, i) => i < cfg.layers ? i : Math.floor(rand() * cfg.layers));
+  for (let i = layersFor.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [layersFor[i], layersFor[j]] = [layersFor[j], layersFor[i]]; }
+  out.forEach((cell, i) => {
+    const layer = layersFor[i];
+    const zf = (layer - half) * DZ;     // front-face depth
+    const k = (L - zf) / L;             // forced perspective: the front face projects onto its grid cell
+    const s = C * k;
+    const pos = new THREE.Vector3(cell.gx * C * k, cell.gy * C * k, zf - s / 2);
+    const m = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: pal[layer % 5], roughness: 0.55 }));
+    m.scale.setScalar(s); m.position.copy(pos); m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer;
+    piece.add(m);
+    const mm = new THREE.Mesh(boxGeo, maskMat);
+    mm.scale.setScalar(s); mm.position.copy(pos);
+    maskPiece.add(mm);
+  });
+  rot.yaw = 0; rot.pitch = 0; applyRot();
+  targetMask = readMask();
+  drawTarget();
+}
+function readMask() {
+  maskPiece.quaternion.copy(piece.quaternion);
+  renderer.setRenderTarget(maskRT);
+  renderer.render(maskScene, maskCam);
+  renderer.readRenderTargetPixels(maskRT, 0, 0, MASK, MASK, maskBuf);
+  renderer.setRenderTarget(null);
+  const out = new Uint8Array(MASK * MASK);
+  for (let i = 0; i < out.length; i++) out[i] = maskBuf[i * 4] > 127 ? 1 : 0;
+  return out;
+}
+function score() {
+  const m = readMask();
+  let inter = 0, uni = 0;
+  for (let i = 0; i < m.length; i++) { const a = m[i], b = targetMask[i]; inter += a & b; uni += a | b; }
+  return uni ? inter / uni : 0;
+}
+function drawTarget() {
+  const ctx = tCanvas.getContext('2d');
+  const N = tCanvas.width;
+  ctx.clearRect(0, 0, N, N);
+  const cw = C * (L + W) / L * (N / (2 * H));
+  const { out } = cells();
+  const set = new Set(out.map(c => c.r + ',' + c.c));
+  const accent = cssVar('--accent');
+  const pos = new Map(out.map(c => [c.r + ',' + c.c, { x: N / 2 + c.gx * cw - cw / 2, y: N / 2 - c.gy * cw - cw / 2 }]));
+  ctx.fillStyle = accent; ctx.globalAlpha = isDark ? 0.16 : 0.12;
+  for (const p of pos.values()) ctx.fillRect(p.x, p.y, cw + 0.5, cw + 0.5);
+  ctx.globalAlpha = 0.85; ctx.strokeStyle = accent; ctx.lineWidth = 5; ctx.setLineDash([14, 10]); ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const c of out) {
+    const { x, y } = pos.get(c.r + ',' + c.c);
+    if (!set.has((c.r - 1) + ',' + c.c)) { ctx.moveTo(x, y); ctx.lineTo(x + cw, y); }
+    if (!set.has((c.r + 1) + ',' + c.c)) { ctx.moveTo(x, y + cw); ctx.lineTo(x + cw, y + cw); }
+    if (!set.has(c.r + ',' + (c.c - 1))) { ctx.moveTo(x, y); ctx.lineTo(x, y + cw); }
+    if (!set.has(c.r + ',' + (c.c + 1))) { ctx.moveTo(x + cw, y); ctx.lineTo(x + cw, y + cw); }
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  tTex.needsUpdate = true;
+}
+
+// =====================================================================
+// Rotation
+// =====================================================================
+const D2R = Math.PI / 180;
+const rot = { yaw: 0, pitch: 0 };
+const euler = new THREE.Euler(0, 0, 0, 'XYZ');
+const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), tmpQ = new THREE.Quaternion(), IDENT = new THREE.Quaternion();
+let dirty = true;
+function applyRot() {
+  rot.pitch = Math.max(-90 * D2R, Math.min(90 * D2R, rot.pitch));
+  euler.set(rot.pitch, rot.yaw, 0);
+  piece.quaternion.setFromEuler(euler);
+  dirty = true;
+}
+function freeRotate(dx, dy) {
+  piece.quaternion.premultiply(tmpQ.setFromAxisAngle(AY, dx));
+  piece.quaternion.premultiply(tmpQ.setFromAxisAngle(AX, dy));
+  piece.quaternion.normalize();
+  dirty = true;
+}
+let vel = 0, lock = null;
+const fvel = new THREE.Vector2();
+function scramble(random) {
+  const r = random ? Math.random : rng(cfg.seed * 3 + 1);
+  const pick = ([a, b]) => (a + r() * (b - a)) * D2R * (r() < 0.5 ? -1 : 1);
+  for (let i = 0; i < 40; i++) {
+    rot.yaw = pick(cfg.yaw);
+    rot.pitch = cfg.axes === 'y' ? 0 : pick(cfg.pitch);
+    applyRot();
+    if (cfg.axes === 'free') piece.quaternion.setFromEuler(new THREE.Euler(rot.pitch, rot.yaw, pick(cfg.roll), 'XYZ'));
+    if (score() < cfg.win - 0.35) break;
+  }
+  vel = 0; fvel.set(0, 0);
+}
+
+// =====================================================================
+// Sound (synthesised, quiet)
+// =====================================================================
+let actx = null;
+function audio() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function tone(freq, at, dur, type = 'sine', vol = 0.06) {
+  if (!state.sound) return;
+  const a = audio(); if (!a) return;
+  const t0 = a.currentTime + at;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g).connect(a.destination);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+const sfx = {
+  tap() { tone(740, 0, 0.07, 'sine', 0.03); },
+  warmer(s) { tone(320 + s * 520, 0, 0.09, 'sine', 0.025); },
+  hint() { tone(523, 0, 0.3, 'triangle', 0.05); tone(784, 0.09, 0.35, 'triangle', 0.04); },
+  win() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.09, 0.7, 'sine', 0.06)); },
+};
+
+// =====================================================================
+// State and saving
+// =====================================================================
+const $ = (id) => document.getElementById(id);
+const START_HINTS = 3, HINT_EVERY = 5;
+const state = { level: 1, solved: {}, hints: START_HINTS, sound: true };
+try {
+  const s = JSON.parse(localStorage.getItem(STORE) || '{}');
+  if (s.solved && typeof s.solved === 'object') state.solved = s.solved;
+  if (Number.isFinite(s.hints)) state.hints = s.hints;
+  if (typeof s.sound === 'boolean') state.sound = s.sound;
+  if (Number.isFinite(s.level)) state.level = Math.min(Math.max(1, s.level), TOTAL);
+} catch (e) {}
+function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
+const solvedCount = () => Object.keys(state.solved).length;
+const isUnlocked = (n) => n === 1 || !!state.solved[n - 1] || !!state.solved[n];
+function nextUnsolved() { for (let n = 1; n <= TOTAL; n++) if (!state.solved[n]) return n; return state.level; }
+
+let mode = 'menu';           // menu | play | solving | solved
+let lastScore = 0, lastDecile = 0, hintsUsedHere = 0;
+
+// =====================================================================
+// UI rendering
+// =====================================================================
+function starsHTML(count, cls = '') {
+  return [0, 1, 2].map(i => `<span class="${i < count ? 'on' : ''}">${icon('star', cls)}</span>`).join('');
+}
+function setIconBtn(id, name, label) { const b = $(id); b.innerHTML = icon(name); b.setAttribute('aria-label', label); b.title = label; }
+function renderHintBtn() {
+  const b = $('hintBtn');
+  b.innerHTML = icon('hint') + `<span class="badge">${state.hints > 0 ? state.hints : icon('play')}</span>`;
+  b.setAttribute('aria-label', `${t('hint')} (${state.hints})`); b.title = t('hint');
+}
+function renderMenu() {
+  const words = t('title').split(' ');
+  $('wordmark').innerHTML = `<span>${words[0]}</span> <b>${words.slice(1).join(' ')}</b>`;
+  $('tagline').textContent = t('tagline');
+  const started = solvedCount() > 0;
+  const n = nextUnsolved();
+  $('playBtn').innerHTML = started ? `${t('continue')} <small>· ${t('levelShort', { n })}</small>` : `${icon('play')} ${t('play')}`;
+  $('menuLevels').innerHTML = `${icon('grid')} ${t('levels')}`;
+  $('menuSettings').innerHTML = `${icon('settings')} ${t('settings')}`;
+}
+function levelTexts() {
+  if (!cfg) return;
+  $('lvl').innerHTML = `${t('level')} ${cfg.n} <span>${t('of', { t: TOTAL })}</span>`;
+  $('axY').innerHTML = cfg.axes === 'free' ? `${icon('free')} ${t('free')}` : `${icon('turn')} ${t('turn')}`;
+  $('axX').innerHTML = `${icon('tilt')} ${t('tilt')}`;
+  $('tip').textContent = t(cfg.axes === 'y' ? 'tipY' : cfg.axes === 'xy' ? 'tipXY' : 'tipFree');
+}
+function applyLang() {
+  document.documentElement.lang = lang;
+  $('scene').setAttribute('aria-label', t('canvas'));
+  setIconBtn('homeBtn', 'home', t('home'));
+  setIconBtn('restartBtn', 'restart', t('restart'));
+  setIconBtn('levelsBtn', 'grid', t('levels'));
+  setIconBtn('replayBtn', 'restart', t('replay'));
+  document.querySelectorAll('.close').forEach(b => { b.innerHTML = icon('close'); b.setAttribute('aria-label', t('close')); });
+  $('tier').title = t('difficulty');
+  $('matchLabel').textContent = t('match');
+  $('levelsTitle').textContent = t('levels');
+  $('settingsTitle').textContent = t('settings');
+  $('langLabel').textContent = t('language');
+  $('prefsLabel').textContent = t('prefs');
+  $('soundText').textContent = t('sound');
+  $('resetText').textContent = t('reset');
+  $('resetAsk').textContent = t('resetAsk');
+  $('resetNo').textContent = t('cancel');
+  $('resetYes').textContent = t('confirmReset');
+  $('adTitle').textContent = t('adTitle');
+  $('adBody').textContent = t('adBody');
+  $('adWatch').innerHTML = `${icon('play')} ${t('adWatch')}`;
+  $('adCancel').textContent = t('adCancel');
+  $('adPlaying').textContent = t('adPlaying');
+  $('aboutLabel').textContent = t('about');
+  $('privacyText').textContent = t('privacy');
+  $('privacyChevron').innerHTML = icon('next');
+  $('aboutFine').textContent = `${t('privacySummary')} ${t('version', { v: VERSION })} · ${CREDITS}`;
+  $('privacyTitle').textContent = t('privacy');
+  $('privacyLead').textContent = [t('privacySummary'), t('policyNote')].filter(Boolean).join(' ');
+  renderLangList();
+  renderHintBtn();
+  renderMenu();
+  levelTexts();
+  if (guideNeed) showGuide(guideNeed);
+  if (mode === 'solved') fillCard();
+  if (!$('levelsSheet').hidden) renderLevels();
+}
+function renderLangList() {
+  $('langList').innerHTML = LANGS.map(code => `<button type="button" role="radio" data-lang="${code}" aria-checked="${code === lang}"><span>${I18N[code]._name}</span>${icon('check', 'check')}</button>`).join('');
+}
+function renderLevels() {
+  $('chapters').innerHTML = CHAPTERS.map(ch => {
+    let done = 0; const btns = [];
+    for (let n = ch.from; n <= ch.to; n++) {
+      const st = state.solved[n] || 0; if (st) done++;
+      const open = isUnlocked(n);
+      const cls = ['lv', st ? 'done' : '', cfg && n === cfg.n ? 'now' : ''].join(' ');
+      btns.push(open
+        ? `<button type="button" class="${cls}" data-n="${n}" aria-label="${t('levelShort', { n })}">${n}<span class="mini">${starsHTML(st)}</span></button>`
+        : `<button type="button" class="lv" disabled aria-label="${t('levelShort', { n })} · ${t('locked')}">${icon('lock')}</button>`);
+    }
+    return `<section class="section"><div class="chapter-head"><span class="label">${t(ch.title)}</span><span class="count">${t('solvedCount', { a: done, b: ch.to - ch.from + 1 })}</span></div><div class="grid">${btns.join('')}</div></section>`;
+  }).join('');
+}
+
+// =====================================================================
+// Flow
+// =====================================================================
+function goMenu() {
+  mode = 'menu'; anim = null; hideGuide();
+  document.body.classList.add('in-menu');
+  $('card').classList.remove('show');
+  tMat.opacity = 0;
+  renderMenu();
+  platform.gameplayStop();
+}
+function startLevel(n) {
+  n = Math.min(Math.max(1, n), TOTAL);
+  state.level = n; cfg = levelConfig(n);
+  buildLevel(); scramble(false);
+  mode = 'play'; anim = null; hintsUsedHere = 0; lastDecile = 0;
+  tMat.opacity = 1; spot.intensity = SPOT;
+  document.body.classList.remove('in-menu');
+  $('tier').innerHTML = CHAPTERS.map((_, i) => `<i class="${i < cfg.tier ? 'on' : ''}"></i>`).join('');
+  $('goal').style.left = (cfg.win * 100) + '%';
+  $('axY').className = 'chip on';
+  $('axX').className = 'chip ' + (cfg.axes === 'y' ? '' : 'on');
+  $('axX').hidden = cfg.axes !== 'xy';
+  levelTexts();
+  if (cfg.guide) showGuide(cfg.guide); else hideGuide();
+  $('card').classList.remove('show'); $('bottom').classList.remove('hide');
+  save();
+  platform.gameplayStart();
+}
+function previewLevel(n) {
+  // the menu shows the next sculpture slowly turning
+  cfg = levelConfig(n);
+  buildLevel();
+  piece.quaternion.setFromEuler(new THREE.Euler(0.35, 1.1, 0.15, 'XYZ'));
+  tMat.opacity = 0;
+}
+
+const qFrom = new THREE.Quaternion();
+const solveFrom = { yaw: 0, pitch: 0 };
+let anim = null;
+function animateTo(fraction, dur, done) {
+  rot.yaw = Math.atan2(Math.sin(rot.yaw), Math.cos(rot.yaw));
+  solveFrom.yaw = rot.yaw; solveFrom.pitch = rot.pitch;
+  qFrom.copy(piece.quaternion);
+  anim = { t: 0, dur, done, fraction };
+}
+function stepAnim(dt) {
+  anim.t = Math.min(1, anim.t + dt / (reduce ? 0.01 : anim.dur));
+  const e = ease(anim.t) * anim.fraction;
+  if (cfg.axes === 'free') { piece.quaternion.slerpQuaternions(qFrom, IDENT, e); dirty = true; }
+  else { rot.yaw = solveFrom.yaw * (1 - e); rot.pitch = solveFrom.pitch * (1 - e); applyRot(); }
+  if (anim.t >= 1) { const d = anim.done; anim = null; d && d(); }
+}
+function win() {
+  mode = 'solving'; vel = 0; fvel.set(0, 0); hideGuide();
+  const stars = hintsUsedHere === 0 ? 3 : hintsUsedHere === 1 ? 2 : 1;
+  const first = !state.solved[cfg.n];
+  state.solved[cfg.n] = Math.max(state.solved[cfg.n] || 0, stars);
+  if (first && solvedCount() % HINT_EVERY === 0) state.hints++;
+  save(); renderHintBtn();
+  sfx.win();
+  if (state.sound) { try { navigator.vibrate?.(25); } catch (e) {} }
+  platform.gameplayStop(); platform.happy();
+  animateTo(1, 0.8, () => { mode = 'solved'; fillCard(); $('bottom').classList.add('hide'); $('card').classList.add('show'); });
+}
+function fillCard() {
+  const last = cfg.n === TOTAL;
+  $('cardEyebrow').textContent = last ? t('allDone') : t('done', { n: cfg.n });
+  $('cardName').textContent = shapeName(cfg.name);
+  $('cardStars').innerHTML = starsHTML(state.solved[cfg.n] || 0);
+  $('nextBtn').innerHTML = last ? t('again') : `${t('next')} ${icon('next')}`;
+}
+function useHint() {
+  hintsUsedHere++; vel = 0; fvel.set(0, 0);
+  sfx.hint();
+  animateTo(0.5, 0.7, null);
+}
+
+// =====================================================================
+// Controls
+// =====================================================================
+const SENS = 0.55 * D2R;
+function nudge(axis, amount) {
+  if (axis === 'x' && cfg.axes !== 'xy') return;
+  if (axis === 'y') rot.yaw += amount; else rot.pitch += amount;
+  applyRot();
+}
+function showAxis(a) {
+  $('axY').classList.toggle('active', a === 'y' || a === 'free');
+  $('axX').classList.toggle('active', a === 'x');
+}
+const GUIDES = { y: ['guideY', 'g-y'], x: ['guideX', 'g-x'], free: ['guideFree', 'g-free'] };
+let guideNeed = null, guideDone = 0;
+function showGuide(kind) {
+  if (guideNeed !== kind) guideDone = 0;
+  guideNeed = kind;
+  $('guideText').textContent = t(GUIDES[kind][0]);
+  $('guide').className = 'guide ' + GUIDES[kind][1];
+  $('guide').hidden = false;
+}
+function hideGuide() { guideNeed = null; $('guide').hidden = true; }
+function guideProgress(kind, amount) {
+  if (!guideNeed || kind !== guideNeed) return;
+  guideDone += amount;
+  if (guideDone > 45 * D2R) hideGuide();
+}
+
+let drag = null;
+canvas.addEventListener('pointerdown', (e) => {
+  audio();
+  if (mode !== 'play' || anim) return;
+  drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, id: e.pointerId };
+  lock = cfg.axes === 'y' ? 'y' : cfg.axes === 'free' ? 'free' : null;
+  canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging'); vel = 0; fvel.set(0, 0);
+  showAxis(lock);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id || mode !== 'play') return;
+  if (lock === 'free') {
+    const dx = (e.clientX - drag.x) * SENS, dy = (e.clientY - drag.y) * SENS;
+    drag.x = e.clientX; drag.y = e.clientY;
+    freeRotate(dx, dy); fvel.set(dx, dy);
+    guideProgress('free', Math.hypot(dx, dy));
+    return;
+  }
+  if (!lock) {
+    const tx = e.clientX - drag.sx, ty = e.clientY - drag.sy;
+    if (Math.hypot(tx, ty) < 8) return;
+    lock = Math.abs(tx) >= Math.abs(ty) ? 'y' : 'x';
+    if (lock === 'x' && cfg.axes !== 'xy') lock = 'y';
+    drag.x = e.clientX; drag.y = e.clientY;
+    showAxis(lock);
+    return;
+  }
+  const d = (lock === 'y' ? e.clientX - drag.x : e.clientY - drag.y) * SENS;
+  drag.x = e.clientX; drag.y = e.clientY;
+  nudge(lock, d); vel = d;
+  guideProgress(lock, Math.abs(d));
+});
+const endDrag = () => {
+  if (!drag) return;
+  drag = null; canvas.classList.remove('dragging'); showAxis(null);
+  if (mode === 'play' && cfg.assist > 0 && lastScore >= cfg.win - cfg.assist) { vel = 0; fvel.set(0, 0); win(); }
+};
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+const anySheetOpen = () => ['levelsSheet', 'settingsSheet', 'privacySheet', 'adSheet'].some(id => !$(id).hidden);
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeSheets(); return; }
+  if (mode !== 'play' || anim || anySheetOpen()) return;
+  const s = 3 * D2R;
+  const m = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
+  if (!m) return;
+  e.preventDefault();
+  if (cfg.axes === 'free') freeRotate(m[0], m[1]);
+  else if (m[0]) nudge('y', m[0]);
+  else nudge('x', m[1]);
+});
+
+// buttons
+function openSheet(id) { sfx.tap(); $(id).hidden = false; platform.gameplayStop(); }
+function closeSheets() {
+  // the privacy sheet steps back to settings
+  if (!$('privacySheet').hidden) { $('privacySheet').hidden = true; return; }
+  ['levelsSheet', 'settingsSheet'].forEach(id => $(id).hidden = true); $('resetConfirm').hidden = true;
+  if (mode === 'play') platform.gameplayStart();
+}
+function renderPolicy() {
+  const rows = DEV_CONTACT ? [...POLICY, ['Contact', DEV_CONTACT]] : POLICY;
+  $('policy').innerHTML = rows.map(([h, p]) => `<section><h3>${h}</h3><p>${p}</p></section>`).join('');
+}
+$('privacyRow').addEventListener('click', () => { renderPolicy(); openSheet('privacySheet'); });
+document.querySelectorAll('.close').forEach(b => b.addEventListener('click', () => { sfx.tap(); closeSheets(); }));
+document.querySelectorAll('.sheet').forEach(s => s.addEventListener('click', (e) => { if (e.target === s && s.id !== 'adSheet') closeSheets(); }));
+
+$('playBtn').addEventListener('click', () => { audio(); sfx.tap(); startLevel(nextUnsolved()); });
+$('menuLevels').addEventListener('click', () => { renderLevels(); openSheet('levelsSheet'); });
+$('menuSettings').addEventListener('click', () => openSheet('settingsSheet'));
+$('homeBtn').addEventListener('click', () => { sfx.tap(); previewLevel(nextUnsolved()); goMenu(); });
+$('levelsBtn').addEventListener('click', () => { renderLevels(); openSheet('levelsSheet'); });
+$('restartBtn').addEventListener('click', () => { sfx.tap(); startLevel(cfg.n); });
+$('replayBtn').addEventListener('click', () => { sfx.tap(); startLevel(cfg.n); });
+// ads pause the game: mute, stop input, keep the frame still
+let adBusy = false;
+const adHooks = {
+  pause() { adBusy = true; if (actx) actx.suspend(); },
+  resume() { adBusy = false; if (actx && state.sound && !document.hidden) actx.resume(); },
+};
+const AD_FROM_LEVEL = 4;   // no interstitials during the first levels
+$('nextBtn').addEventListener('click', async () => {
+  if (adBusy) return;
+  sfx.tap();
+  const next = cfg.n < TOTAL ? cfg.n + 1 : 1;
+  if (cfg.n >= AD_FROM_LEVEL) { $('nextBtn').disabled = true; await platform.midgameAd(adHooks); $('nextBtn').disabled = false; }
+  startLevel(next);
+});
+$('chapters').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-n]');
+  if (b) { closeSheets(); startLevel(+b.dataset.n); }
+});
+$('langList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-lang]');
+  if (!b) return;
+  sfx.tap(); lang = b.dataset.lang;
+  try { localStorage.setItem(STORE + '-lang', lang); } catch (err) {}
+  applyLang();
+});
+function renderSound() { $('soundRow').setAttribute('aria-checked', String(state.sound)); }
+$('soundRow').addEventListener('click', () => { state.sound = !state.sound; save(); renderSound(); sfx.tap(); });
+$('resetRow').addEventListener('click', () => { sfx.tap(); $('resetConfirm').hidden = false; });
+$('resetNo').addEventListener('click', () => { $('resetConfirm').hidden = true; });
+$('resetYes').addEventListener('click', () => {
+  state.solved = {}; state.hints = START_HINTS; state.level = 1; save();
+  $('resetConfirm').hidden = true; closeSheets(); renderHintBtn();
+  previewLevel(1); goMenu();
+});
+$('hintBtn').addEventListener('click', () => {
+  if (mode !== 'play' || anim) return;
+  if (state.hints > 0) { state.hints--; save(); renderHintBtn(); useHint(); return; }
+  sfx.tap();
+  $('adStep1').hidden = false; $('adStep2').hidden = true; $('adSheet').hidden = false;
+});
+// rewarded video: the portal's SDK on portal builds, a short placeholder on the web build
+$('adCancel').addEventListener('click', () => { $('adSheet').hidden = true; });
+$('adWatch').addEventListener('click', async () => {
+  if (adBusy) return;
+  $('adStep1').hidden = true; $('adStep2').hidden = false;
+  $('adPlaying').textContent = t('adPlaying');
+  const result = await platform.rewardedAd(adHooks);
+  if (result === 'demo') await new Promise(r => setTimeout(r, 2200));
+  if (result === false) {
+    // no ad available: say so, keep the sheet open
+    $('adPlaying').textContent = t('adFail');
+    setTimeout(() => { $('adStep2').hidden = true; $('adStep1').hidden = false; }, 2200);
+    return;
+  }
+  $('adSheet').hidden = true;
+  if (mode === 'play' && !anim) useHint();
+});
+
+// =====================================================================
+// Layout and loop
+// =====================================================================
+function frameCamera(w, h) {
+  const a = w / h;
+  camera.aspect = a;
+  camera.fov = a < 1 ? Math.min(78, 40 / a * 0.78) : 40;
+  camera.position.set(a < 1 ? 1.6 : 3.4, 1.4, 13.5);
+  camera.lookAt(LOOK);
+  camera.updateProjectionMatrix();
+}
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  frameCamera(innerWidth, innerHeight);
+}
+addEventListener('resize', resize);
+
+// Store artwork (debug builds only): renders the scene at any size and adds the wordmark.
+async function capture(w, h, { level = 1, yaw = 0.02, pitch = 0.012, roll = 0, title = true, tagline = false } = {}) {
+  await document.fonts.ready;
+  const pr = renderer.getPixelRatio();
+  cfg = levelConfig(level); buildLevel();
+  piece.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, roll, 'XYZ'));
+  tMat.opacity = 0;
+  renderer.setPixelRatio(1); renderer.setSize(w, h, false);
+  // artwork camera: closer, lower, the lit wall fills the frame
+  const a = w / h, portrait = a < 1;
+  camera.aspect = a;
+  // seen from the side (landscape) or from above (portrait) so the sculpture and its full shadow sit apart
+  camera.fov = portrait ? Math.min(70, 38 / a * 0.8) : 36;
+  if (portrait) { camera.position.set(0.6, 7.5, 10.5); camera.lookAt(0, title ? 0.2 : -0.6, -7); }
+  else { camera.position.set(8.5, 0.6, 10.5); camera.lookAt(-1.2, title ? 1.0 : 0.3, -7); }
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  x.drawImage(renderer.domElement, 0, 0);
+  if (title) {
+    let size = Math.round(Math.min(w * (portrait ? 0.13 : 0.075), h * 0.12));
+    const measure = (s) => {
+      x.letterSpacing = `${-0.035 * s}px`;
+      x.font = `300 ${s}px Sora`; const aw = x.measureText('Shadow').width;
+      const gap = s * 0.24;
+      x.font = `600 ${s}px Sora`; const bw = x.measureText('Master').width;
+      return { aw, gap, bw, total: aw + gap + bw };
+    };
+    let m = measure(size);
+    if (m.total > w * 0.86) { size = Math.floor(size * (w * 0.86) / m.total); m = measure(size); }
+    const left = (w - m.total) / 2, top = Math.round(h * (portrait ? 0.13 : 0.17));
+    x.fillStyle = cssVar('--fg'); x.textBaseline = 'alphabetic';
+    x.font = `300 ${size}px Sora`; x.fillText('Shadow', left, top);
+    x.font = `600 ${size}px Sora`; x.fillText('Master', left + m.aw + m.gap, top);
+    if (tagline) {
+      x.letterSpacing = '0px';
+      x.font = `500 ${Math.round(size * 0.28)}px Manrope`; x.fillStyle = cssVar('--muted'); x.textAlign = 'center';
+      x.fillText(I18N.en.tagline, w / 2, top + size * 0.62);
+      x.textAlign = 'start';
+    }
+  }
+  renderer.setPixelRatio(pr); resize();
+  return c.toDataURL('image/png');
+}
+
+const ease = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (mode === 'menu') {
+    if (!reduce) { piece.quaternion.premultiply(tmpQ.setFromAxisAngle(AY, dt * 0.35)); }
+  } else if (mode === 'play') {
+    if (anim) stepAnim(dt);
+    else if (!drag && cfg.axes === 'free' && fvel.lengthSq() > 1e-8) { freeRotate(fvel.x, fvel.y); fvel.multiplyScalar(0.9); }
+    else if (!drag && lock && lock !== 'free' && Math.abs(vel) > 1e-4) { nudge(lock, vel); vel *= 0.9; }
+    if (dirty) {
+      const s = score(); dirty = false; lastScore = s;
+      $('pct').textContent = Math.round(s * 100) + '%';
+      $('fill').style.width = (s * 100).toFixed(1) + '%';
+      const dec = Math.floor(s * 10);
+      if (dec > lastDecile && s > 0.5 && drag) sfx.warmer(s);
+      lastDecile = dec;
+      if (s >= cfg.win) win();
+    }
+  } else if (mode === 'solving' && anim) {
+    stepAnim(dt);
+    const p = anim ? anim.t : 1;
+    tMat.opacity = 1 - p;
+    spot.intensity = SPOT + 0.6 * Math.sin(p * Math.PI) + 0.2 * p;
+    $('pct').textContent = '100%'; $('fill').style.width = '100%';
+  }
+  renderer.render(scene, camera);
+  if (!booted) { booted = true; $('boot').classList.add('gone'); setTimeout(() => $('boot').remove(), 500); platform.loadingDone(); }
+  if (!document.hidden) requestAnimationFrame(frame);
+}
+let booted = false;
+
+// pause drawing and sound while the tab is in the background
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (actx) actx.suspend(); }
+  else { if (actx && state.sound) actx.resume(); last = performance.now(); requestAnimationFrame(frame); }
+});
+
+applyTheme();
+resize();
+renderSound();
+previewLevel(nextUnsolved());
+applyLang();
+goMenu();
+requestAnimationFrame(frame);
+if (new URLSearchParams(location.search).has('debug')) {
+  window.__sm = { startLevel, rot, applyRot, score: () => lastScore, levelConfig, get mode() { return mode; }, state, platform, capture };
+}
+</script>
+
+</body>
+</html>
