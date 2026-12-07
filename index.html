@@ -7,7 +7,7 @@
 <meta name="description" content="Turn a sculpture of blocks until its shadow becomes a heart, a cat or a ship. 100 calm 3D puzzles.">
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
-<script>window.SM_PORTAL = "web"; window.SM_VERSION = "1.0.0";</script>
+<script>window.SM_PORTAL = "web"; window.SM_VERSION = "1.1.0";</script>
 </head>
 <body>
 <style>
@@ -23,10 +23,11 @@
   --line: rgba(37, 31, 58, 0.12);
   --star-off: rgba(37, 31, 58, 0.18);
   --wall: #efe9f5;
-  --floor: #d6cde6;
+  --floor: #e2dbee;
   --sky: #b4adf0;
   --ground: #e8c6b2;
   --ambient: 1.5;
+  --vignette: rgba(37, 31, 58, 0.16);
   --font-cjk: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK JP", "Noto Sans CJK KR";
   --font-display: "Sora", "Avenir Next", "Segoe UI", system-ui, var(--font-cjk), sans-serif;
   --font-ui: "Manrope", "Avenir Next", "Segoe UI", system-ui, var(--font-cjk), sans-serif;
@@ -36,14 +37,14 @@
   :root:not([data-theme="light"]) {
     --bg: #14121d; --fg: #eeeaf8; --muted: #a8a1c3; --accent: #ff8a65; --on-accent: #1b1425;
     --panel: rgba(27, 24, 39, 0.74); --panel-solid: #1d1a29; --line: rgba(238, 234, 248, 0.12); --star-off: rgba(238, 234, 248, 0.2);
-    --wall: #6a6290; --floor: #3a3452; --sky: #7a6fd0; --ground: #5a3a48; --ambient: 0.85;
+    --wall: #6a6290; --floor: #4a4366; --sky: #7a6fd0; --ground: #5a3a48; --ambient: 0.85; --vignette: rgba(0, 0, 0, 0.45);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #14121d; --fg: #eeeaf8; --muted: #a8a1c3; --accent: #ff8a65; --on-accent: #1b1425;
   --panel: rgba(27, 24, 39, 0.74); --panel-solid: #1d1a29; --line: rgba(238, 234, 248, 0.12); --star-off: rgba(238, 234, 248, 0.2);
-  --wall: #6a6290; --floor: #3a3452; --sky: #7a6fd0; --ground: #5a3a48; --ambient: 0.85;
+  --wall: #6a6290; --floor: #4a4366; --sky: #7a6fd0; --ground: #5a3a48; --ambient: 0.85; --vignette: rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
 html, body { height: 100%; }
@@ -55,6 +56,11 @@ body {
 }
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
 #scene.dragging { cursor: grabbing; }
+/* soft vignette over the room, under the HUD */
+body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, var(--vignette) 100%);
+}
 svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 svg.i.solid { fill: currentColor; stroke: none; }
 
@@ -115,6 +121,7 @@ button:disabled:active { transform: none; }
 .axes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font: 600 12px/1 var(--font-ui); transition: background .15s, color .15s; }
 .chip svg.i { width: 14px; height: 14px; }
+.chip[hidden] { display: none; }
 .chip.on { color: var(--fg); border-color: var(--muted); }
 .chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .tip { font-size: 13px; color: var(--muted); text-align: center; text-wrap: balance; background: var(--panel); padding: 6px 12px; border-radius: 999px; max-width: 100%; }
@@ -221,14 +228,18 @@ body:not(.in-menu) .menu > * { pointer-events: none; }
 .adstep { display: flex; flex-direction: column; gap: 14px; }
 .adstep[hidden] { display: none; }
 .adstep p { margin: 0; color: var(--muted); line-height: 1.5; max-width: 52ch; font-weight: 500; }
-.adrow { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.adrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.adwait { font-variant-numeric: tabular-nums; }
+.badge.time { font-size: 10px; padding: 0 4px; }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.pop { animation: pop .45s ease; }
 .adfake { height: 170px; border-radius: 16px; border: 1px dashed var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--muted); }
 .spinner { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- gesture guide ---------- */
 .guide {
-  position: fixed; left: 50%; top: 56%; transform: translate(-50%, -50%); z-index: 5; pointer-events: none;
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 150px); transform: translateX(-50%); z-index: 5; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(320px, calc(100% - 32px));
   transition: opacity .35s ease;
 }
@@ -253,6 +264,23 @@ body:not(.in-menu) .menu > * { pointer-events: none; }
   .card { flex-direction: column; align-items: stretch; }
   .card .btns { justify-content: stretch; }
   .card .btns .primary { flex: 1; }
+}
+/* short landscape screens (embedded game frames, phones on their side) */
+@media (max-height: 560px) {
+  .top { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); }
+  .bottom { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); gap: 6px; }
+  .meter { width: min(380px, 100%); padding: 8px 14px 10px; gap: 7px; }
+  .tip { display: none; }
+  .menu { padding-block: calc(env(safe-area-inset-top, 0px) + 6vh) calc(env(safe-area-inset-bottom, 0px) + 16px); }
+  .wordmark h1 { font-size: clamp(34px, 7vw, 56px); }
+  .menu .actions .big { height: 50px; }
+  .card { bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); padding: 12px 14px 12px 18px; }
+  .card .name { font-size: 24px; }
+  .guide { bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); gap: 8px; }
+  .guide .pad { width: 110px; height: 110px; }
+  .guide p { padding: 8px 14px; font-size: 14px; }
+  .guide.g-y .pad::before { inset: 46px 0; }
+  .guide.g-x .pad::before { inset: 0 46px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .card, .fill, .hud, .menu, button { transition: none; }
@@ -338,19 +366,20 @@ body:not(.in-menu) .menu > * { pointer-events: none; }
   <div class="inner">
     <header><h2 id="settingsTitle"></h2><button class="icon-btn close" type="button"></button></header>
     <div class="section">
-      <div class="label" id="langLabel"></div>
-      <div class="list" id="langList" role="radiogroup"></div>
-    </div>
-    <div class="section">
       <div class="label" id="prefsLabel"></div>
       <div class="list">
         <button id="soundRow" type="button" role="switch" aria-checked="true"><span id="soundText"></span><span class="switch"></span></button>
+        <button id="musicRow" type="button" role="switch" aria-checked="true"><span id="musicText"></span><span class="switch"></span></button>
         <button id="resetRow" type="button" class="danger"><span id="resetText"></span></button>
       </div>
       <div class="confirm" id="resetConfirm" hidden>
         <span id="resetAsk"></span>
         <div class="btns"><button id="resetNo" type="button"></button><button id="resetYes" class="primary" type="button"></button></div>
       </div>
+    </div>
+    <div class="section">
+      <div class="label" id="langLabel"></div>
+      <div class="list" id="langList" role="radiogroup"></div>
     </div>
     <div class="section">
       <div class="label" id="aboutLabel"></div>
@@ -368,6 +397,7 @@ body:not(.in-menu) .menu > * { pointer-events: none; }
     <header><h2 id="privacyTitle"></h2><button class="icon-btn close" type="button"></button></header>
     <p class="lead" id="privacyLead"></p>
     <div class="policy" id="policy" lang="en"></div>
+  </div>
 </div>
 
 <!-- rewarded ad (demo) -->
@@ -376,7 +406,8 @@ body:not(.in-menu) .menu > * { pointer-events: none; }
     <div id="adStep1" class="adstep">
       <h2 id="adTitle" style="margin:0;font:400 22px/1.1 var(--font-display);letter-spacing:-0.02em"></h2>
       <p id="adBody"></p>
-      <div class="adrow"><button id="adCancel" type="button"></button><button id="adWatch" class="primary" type="button"></button></div>
+      <p id="adWait" class="adwait"></p>
+      <div class="adrow"><button id="adCancel" type="button"></button><button id="adWatch" type="button"></button></div>
     </div>
     <div id="adStep2" class="adstep" hidden>
       <div class="adfake"><span class="spinner"></span><span id="adPlaying"></span></div>
@@ -931,7 +962,7 @@ const I18N = {
   },
 };
 // about / privacy / error strings
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const I18N_MORE = {
   en: { about: 'About', privacy: 'Privacy policy', privacySummary: 'Your progress is saved only on this device. We don’t collect personal data.', policyNote: '', version: 'Version {v}',
         noWebgl: 'This game needs 3D graphics (WebGL), which your browser has turned off or doesn’t support. Try another browser or turn on hardware acceleration.' },
@@ -967,13 +998,27 @@ const AD_FAIL = {
   ko: '지금은 볼 수 있는 영상이 없어요. 잠시 후 다시 시도해 주세요.',
 };
 for (const [l, o] of Object.entries(I18N_MORE)) Object.assign(I18N[l], o, { adFail: AD_FAIL[l] });
+// music switch and the free-hint timer
+const I18N_EXTRA = {
+  en: { music: 'Music', adWait: 'Or wait: a free hint arrives in {time}.' },
+  tr: { music: 'Müzik', adWait: 'Ya da bekle: {time} sonra ücretsiz bir ipucu gelecek.' },
+  es: { music: 'Música', adWait: 'O espera: tendrás una pista gratis en {time}.' },
+  pt: { music: 'Música', adWait: 'Ou espere: uma dica grátis chega em {time}.' },
+  fr: { music: 'Musique', adWait: 'Ou patiente : un indice gratuit arrive dans {time}.' },
+  de: { music: 'Musik', adWait: 'Oder warte: In {time} gibt es einen Gratis-Tipp.' },
+  it: { music: 'Musica', adWait: 'Oppure aspetta: un suggerimento gratis arriva tra {time}.' },
+  ru: { music: 'Музыка', adWait: 'Или подождите: бесплатная подсказка появится через {time}.' },
+  ja: { music: '音楽', adWait: 'または、{time}待つと無料のヒントがもらえます。' },
+  ko: { music: '음악', adWait: '아니면 기다려 주세요. {time} 후에 무료 힌트가 생겨요.' },
+};
+for (const [l, o] of Object.entries(I18N_EXTRA)) Object.assign(I18N[l], o);
 const CREDITS = '3D rendering: three.js (MIT License) · Typefaces: Sora and Manrope (SIL Open Font License)';
 // Full policy, English. Contact line is filled from DEV_CONTACT.
 const DEV_CONTACT = 'Questions about this policy or the game: info@selenly.net';
 const POLICY = [
-  ['Last updated', 'December 5, 2026'],
+  ['Last updated', 'December 7, 2026'],
   ['Overview', 'Shadow Master is a single-player puzzle game. It is built to collect as little information as possible.'],
-  ['What the game stores', 'Your level progress, stars, number of hints, language and sound setting. This is saved only in your browser’s local storage on this device and is never sent to us. Clearing your browser data deletes it.'],
+  ['What the game stores', 'Your level progress, stars, number of hints, language, sound and music settings. This is saved in your browser’s local storage on this device and is never sent to us. On games websites that offer accounts, such as CrazyGames, the same progress may also be kept with your account on that website so it follows you between devices. Clearing your browser data deletes the copy on this device.'],
   ['What we do not collect', 'The game has no accounts. It does not ask for or collect your name, email address, location, contacts or any other personal information.'],
   ['Advertising', 'If you choose to watch a video to earn a hint, or play the game on a games website, that website or its advertising partners may show ads and may use cookies or similar technologies. That data is handled under their own privacy policies.'],
   ['Children', 'The game does not knowingly collect personal information from anyone, including children under 13.'],
@@ -1138,7 +1183,8 @@ const wall = new THREE.Mesh(new THREE.PlaneGeometry(80, 50), wallMat);
 wall.position.set(0, 4, -W); wall.receiveShadow = true; scene.add(wall);
 const floorMat = new THREE.MeshStandardMaterial({ roughness: 1 });
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 60), floorMat);
-floor.rotation.x = -Math.PI / 2; floor.position.set(0, -6.5, 10); floor.receiveShadow = true; scene.add(floor);
+floor.rotation.x = -Math.PI / 2; floor.position.set(0, -6.5, 10); floor.receiveShadow = true;
+// the room reads cleaner as one lit wall; the floor plane stays out of the scene
 
 const tCanvas = document.createElement('canvas');
 tCanvas.width = tCanvas.height = 1024;
@@ -1159,7 +1205,84 @@ const maskMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
 const piece = new THREE.Group(), maskPiece = new THREE.Group();
 scene.add(piece); maskScene.add(maskPiece);
-const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);           // scoring mask: sharp cubes
+// visible blocks: cubes with softly rounded edges
+function roundedBox(r = 0.085, seg = 3) {
+  const n = seg * 2 + 1;
+  const g = new THREE.BoxGeometry(1, 1, 1, n, n, n);
+  const p = g.attributes.position, nr = g.attributes.normal;
+  // put the segments into the edge bands, then bend each band onto a quarter circle
+  const remap = (x) => {
+    const i = Math.round((x + 0.5) * n);
+    if (i <= seg) return -0.5 + r * (i / seg);
+    if (i >= n - seg) return 0.5 - r * ((n - i) / seg);
+    return x;
+  };
+  const v = new THREE.Vector3(), inner = new THREE.Vector3(), d = new THREE.Vector3();
+  const lim = 0.5 - r;
+  for (let i = 0; i < p.count; i++) {
+    v.set(remap(p.getX(i)), remap(p.getY(i)), remap(p.getZ(i)));
+    inner.set(Math.max(-lim, Math.min(lim, v.x)), Math.max(-lim, Math.min(lim, v.y)), Math.max(-lim, Math.min(lim, v.z)));
+    d.subVectors(v, inner).normalize();
+    v.copy(inner).addScaledVector(d, r);
+    p.setXYZ(i, v.x, v.y, v.z); nr.setXYZ(i, d.x, d.y, d.z);
+  }
+  return g;
+}
+const softGeo = roundedBox();
+
+// dust drifting in the beam of light
+const MOTES = 110, CONE = 6.8 / (L + W);
+const moteTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
+})();
+const motePos = new Float32Array(MOTES * 3), moteSeed = new Float32Array(MOTES);
+function placeMote(i, anywhere) {
+  const z = -W + 1 + Math.random() * (L + W - 4);
+  const R = (L - z) * CONE * 0.9, a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * R;
+  motePos[i * 3] = Math.cos(a) * rr;
+  motePos[i * 3 + 1] = anywhere ? Math.sin(a) * rr : -R * 0.95;
+  motePos[i * 3 + 2] = z;
+  moteSeed[i] = Math.random() * 100;
+}
+for (let i = 0; i < MOTES; i++) placeMote(i, true);
+const moteGeo = new THREE.BufferGeometry();
+moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+const moteMat = new THREE.PointsMaterial({ size: 0.075, map: moteTex, color: 0xfff1dc, transparent: true, opacity: 0.6, depthWrite: false });
+const motes = new THREE.Points(moteGeo, moteMat);
+scene.add(motes);
+let clockT = 0;
+function stepMotes(dt) {
+  clockT += dt;
+  for (let i = 0; i < MOTES; i++) {
+    const k = i * 3, sd = moteSeed[i];
+    motePos[k] += Math.sin(clockT * 0.31 + sd) * 0.06 * dt;
+    motePos[k + 1] += (0.07 + Math.sin(clockT * 0.23 + sd * 1.7) * 0.05) * dt;
+    motePos[k + 2] += Math.cos(clockT * 0.19 + sd * 0.7) * 0.05 * dt;
+    const R = (L - motePos[k + 2]) * CONE * 0.92;
+    if (Math.hypot(motePos[k], motePos[k + 1]) > R) placeMote(i, false);
+  }
+  moteGeo.attributes.position.needsUpdate = true;
+}
+
+// a ring of light that spreads over the wall when a level is solved
+const ringMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.94, 1, 96), ringMat);
+ring.position.set(0, 0, -W + 0.04); ring.visible = false;
+scene.add(ring);
+let ripple = -1;
+function stepRipple(dt) {
+  if (ripple < 0) return;
+  ripple += dt / 1.6;
+  if (ripple >= 1) { ripple = -1; ring.visible = false; return; }
+  const e = 1 - Math.pow(1 - ripple, 3);
+  ring.visible = true; ring.scale.setScalar(H * (0.6 + 1.1 * e));
+  ringMat.opacity = 0.55 * (1 - ripple);
+}
 
 const PALETTES = {
   light: ['#2f9e9a', '#f0b04a', '#e8705a', '#7b68d4', '#3f7fd0'],
@@ -1179,6 +1302,9 @@ function applyTheme() {
   hemi.intensity = parseFloat(cssVar('--ambient')) || 1;
   fillLight.intensity = isDark ? 0.18 : 0.5;
   piece.children.forEach(m => m.material.color.set(PALETTES[isDark ? 'dark' : 'light'][m.userData.layer % 5]));
+  moteMat.blending = isDark ? THREE.AdditiveBlending : THREE.NormalBlending;
+  moteMat.opacity = isDark ? 0.75 : 0.7; moteMat.needsUpdate = true;
+  ringMat.color.set(cssVar('--accent'));
   if (cfg) drawTarget();
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => requestAnimationFrame(applyTheme));
@@ -1212,7 +1338,7 @@ function buildLevel() {
     const k = (L - zf) / L;             // forced perspective: the front face projects onto its grid cell
     const s = C * k;
     const pos = new THREE.Vector3(cell.gx * C * k, cell.gy * C * k, zf - s / 2);
-    const m = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: pal[layer % 5], roughness: 0.55 }));
+    const m = new THREE.Mesh(softGeo, new THREE.MeshStandardMaterial({ color: pal[layer % 5], roughness: 0.42 }));
     m.scale.setScalar(s); m.position.copy(pos); m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer;
     piece.add(m);
     const mm = new THREE.Mesh(boxGeo, maskMat);
@@ -1302,14 +1428,33 @@ function scramble(random) {
 // =====================================================================
 // Sound (synthesised, quiet)
 // =====================================================================
-let actx = null;
+let actx = null, master = null, sfxBus = null, musicBus = null, portalMuted = false;
 function audio() {
-  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
-  if (actx.state === 'suspended') actx.resume();
+  if (!actx) {
+    try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+    master = actx.createGain(); master.connect(actx.destination);
+    sfxBus = actx.createGain(); sfxBus.connect(master);
+    // music: soft low-pass and a long echo for a sense of space
+    musicBus = actx.createGain(); musicBus.gain.value = 0;
+    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1600;
+    const echo = actx.createDelay(2); echo.delayTime.value = 0.52;
+    const fb = actx.createGain(); fb.gain.value = 0.4;
+    const wet = actx.createGain(); wet.gain.value = 0.5;
+    musicBus.connect(lp); lp.connect(master); lp.connect(echo); echo.connect(fb); fb.connect(echo); echo.connect(wet); wet.connect(master);
+    applyVolumes();
+  }
+  if (actx.state !== 'running' && !adBusy && !document.hidden) actx.resume();
   return actx;
 }
-function tone(freq, at, dur, type = 'sine', vol = 0.06) {
-  if (!state.sound) return;
+function applyVolumes() {
+  if (!actx) return;
+  const now = actx.currentTime;
+  master.gain.setTargetAtTime(portalMuted ? 0 : 1, now, 0.05);
+  sfxBus.gain.setTargetAtTime(state.sound ? 1 : 0, now, 0.05);
+  musicBus.gain.setTargetAtTime(state.music ? 1 : 0, now, 0.6);
+}
+function tone(freq, at, dur, type = 'sine', vol = 0.06, bus = null) {
+  if (!bus && !state.sound) return;
   const a = audio(); if (!a) return;
   const t0 = a.currentTime + at;
   const o = a.createOscillator(), g = a.createGain();
@@ -1317,7 +1462,7 @@ function tone(freq, at, dur, type = 'sine', vol = 0.06) {
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(a.destination);
+  o.connect(g).connect(bus || sfxBus);
   o.start(t0); o.stop(t0 + dur + 0.05);
 }
 const sfx = {
@@ -1325,22 +1470,75 @@ const sfx = {
   warmer(s) { tone(320 + s * 520, 0, 0.09, 'sine', 0.025); },
   hint() { tone(523, 0, 0.3, 'triangle', 0.05); tone(784, 0.09, 0.35, 'triangle', 0.04); },
   win() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.09, 0.7, 'sine', 0.06)); },
+  gift() { tone(880, 0, 0.25, 'sine', 0.04); tone(1318.5, 0.1, 0.4, 'sine', 0.035); },
 };
+
+// Ambient music, generated: slow pad chords with a few soft bell notes on top
+const CHORDS = [
+  [146.83, 220.00, 277.18, 329.63],   // D maj9 colour
+  [123.47, 185.00, 220.00, 293.66],   // B minor 7
+  [98.00, 196.00, 246.94, 369.99],    // G maj7
+  [110.00, 164.81, 246.94, 329.63],   // A sus
+];
+const BELLS = [587.33, 659.25, 739.99, 880.00, 987.77, 1174.66];
+const BAR = 7.2;
+let musicAt = 0, chordIx = 0;
+function pad(freq, t0, len) {
+  for (const det of [-4, 4]) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'triangle'; o.frequency.value = freq; o.detune.value = det;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.011, t0 + 2.4);
+    g.gain.setValueAtTime(0.011, t0 + len - 2.2);
+    g.gain.linearRampToValueAtTime(0.0001, t0 + len + 1.6);
+    o.connect(g).connect(musicBus);
+    o.start(t0); o.stop(t0 + len + 1.7);
+  }
+}
+function scheduleMusic() {
+  if (!actx || actx.state !== 'running' || !state.music || portalMuted) { musicAt = 0; return; }
+  const now = actx.currentTime;
+  if (musicAt < now) musicAt = now + 0.2;
+  while (musicAt < now + 3) {
+    CHORDS[chordIx % CHORDS.length].forEach(f => pad(f, musicAt, BAR));
+    const r = Math.random();
+    const notes = r < 0.35 ? 0 : r < 0.8 ? 1 : 2;
+    for (let i = 0; i < notes; i++) {
+      tone(BELLS[Math.floor(Math.random() * BELLS.length)], musicAt - now + 1 + Math.random() * (BAR - 2.5), 2.8, 'sine', 0.012, musicBus);
+    }
+    chordIx++; musicAt += BAR;
+  }
+}
+setInterval(scheduleMusic, 1000);
+// iOS can leave audio "interrupted" after a call or app switch; it only resumes from a user gesture
+['touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, () => {
+  if (actx && actx.state !== 'running' && !adBusy && !document.hidden) actx.resume();
+}, { passive: true }));
 
 // =====================================================================
 // State and saving
 // =====================================================================
 const $ = (id) => document.getElementById(id);
 const START_HINTS = 3, HINT_EVERY = 5;
-const state = { level: 1, solved: {}, hints: START_HINTS, sound: true };
-try {
-  const s = JSON.parse(localStorage.getItem(STORE) || '{}');
-  if (s.solved && typeof s.solved === 'object') state.solved = s.solved;
-  if (Number.isFinite(s.hints)) state.hints = s.hints;
-  if (typeof s.sound === 'boolean') state.sound = s.sound;
-  if (Number.isFinite(s.level)) state.level = Math.min(Math.max(1, s.level), TOTAL);
-} catch (e) {}
-function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
+const FREE_HINT_MS = 3 * 60 * 1000;   // with no hints left, a free one arrives after this long
+const state = { level: 1, solved: {}, hints: START_HINTS, sound: true, music: true, freeAt: 0 };
+function loadState(raw) {
+  try {
+    const s = JSON.parse(raw || '{}');
+    if (s.solved && typeof s.solved === 'object') state.solved = s.solved;
+    if (Number.isFinite(s.hints)) state.hints = s.hints;
+    if (typeof s.sound === 'boolean') state.sound = s.sound;
+    if (typeof s.music === 'boolean') state.music = s.music;
+    if (Number.isFinite(s.freeAt)) state.freeAt = s.freeAt;
+    if (Number.isFinite(s.level)) state.level = Math.min(Math.max(1, s.level), TOTAL);
+  } catch (e) {}
+}
+try { loadState(localStorage.getItem(STORE)); } catch (e) {}
+function save() {
+  const json = JSON.stringify(state);
+  try { localStorage.setItem(STORE, json); } catch (e) {}
+  platform.setItem(STORE, json);
+}
 const solvedCount = () => Object.keys(state.solved).length;
 const isUnlocked = (n) => n === 1 || !!state.solved[n - 1] || !!state.solved[n];
 function nextUnsolved() { for (let n = 1; n <= TOTAL; n++) if (!state.solved[n]) return n; return state.level; }
@@ -1355,11 +1553,29 @@ function starsHTML(count, cls = '') {
   return [0, 1, 2].map(i => `<span class="${i < count ? 'on' : ''}">${icon('star', cls)}</span>`).join('');
 }
 function setIconBtn(id, name, label) { const b = $(id); b.innerHTML = icon(name); b.setAttribute('aria-label', label); b.title = label; }
+const clock = (ms) => { const sec = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
 function renderHintBtn() {
   const b = $('hintBtn');
-  b.innerHTML = icon('hint') + `<span class="badge">${state.hints > 0 ? state.hints : icon('play')}</span>`;
+  const left = state.hints > 0 ? '' : clock(state.freeAt - Date.now());
+  b.innerHTML = icon('hint') + `<span class="badge ${left ? 'time' : ''}">${left || state.hints}</span>`;
   b.setAttribute('aria-label', `${t('hint')} (${state.hints})`); b.title = t('hint');
+  if (!$('adSheet').hidden) $('adWait').textContent = state.hints > 0 ? '' : t('adWait', { time: left });
 }
+// the free hint timer
+function tickHints() {
+  if (state.hints > 0) return;
+  if (!state.freeAt) { state.freeAt = Date.now() + FREE_HINT_MS; save(); }
+  if (Date.now() >= state.freeAt) {
+    state.hints = 1; state.freeAt = 0; save();
+    renderHintBtn();
+    $('hintBtn').classList.remove('pop'); void $('hintBtn').offsetWidth; $('hintBtn').classList.add('pop');
+    if (mode === 'play') sfx.gift();
+    if (!$('adSheet').hidden && !adBusy) $('adSheet').hidden = true;
+    return;
+  }
+  renderHintBtn();
+}
+setInterval(tickHints, 1000);
 function renderMenu() {
   const words = t('title').split(' ');
   $('wordmark').innerHTML = `<span>${words[0]}</span> <b>${words.slice(1).join(' ')}</b>`;
@@ -1392,6 +1608,7 @@ function applyLang() {
   $('langLabel').textContent = t('language');
   $('prefsLabel').textContent = t('prefs');
   $('soundText').textContent = t('sound');
+  $('musicText').textContent = t('music');
   $('resetText').textContent = t('reset');
   $('resetAsk').textContent = t('resetAsk');
   $('resetNo').textContent = t('cancel');
@@ -1399,6 +1616,7 @@ function applyLang() {
   $('adTitle').textContent = t('adTitle');
   $('adBody').textContent = t('adBody');
   $('adWatch').innerHTML = `${icon('play')} ${t('adWatch')}`;
+  $('adWait').textContent = state.hints > 0 ? '' : t('adWait', { time: clock(state.freeAt - Date.now()) });
   $('adCancel').textContent = t('adCancel');
   $('adPlaying').textContent = t('adPlaying');
   $('aboutLabel').textContent = t('about');
@@ -1496,6 +1714,7 @@ function win() {
   sfx.win();
   if (state.sound) { try { navigator.vibrate?.(25); } catch (e) {} }
   platform.gameplayStop(); platform.happy();
+  if (!reduce) ripple = 0;
   animateTo(1, 0.8, () => { mode = 'solved'; fillCard(); $('bottom').classList.add('hide'); $('card').classList.add('show'); });
 }
 function fillCard() {
@@ -1641,8 +1860,12 @@ $('langList').addEventListener('click', (e) => {
   try { localStorage.setItem(STORE + '-lang', lang); } catch (err) {}
   applyLang();
 });
-function renderSound() { $('soundRow').setAttribute('aria-checked', String(state.sound)); }
-$('soundRow').addEventListener('click', () => { state.sound = !state.sound; save(); renderSound(); sfx.tap(); });
+function renderSound() {
+  $('soundRow').setAttribute('aria-checked', String(state.sound));
+  $('musicRow').setAttribute('aria-checked', String(state.music));
+}
+$('soundRow').addEventListener('click', () => { state.sound = !state.sound; save(); renderSound(); audio(); applyVolumes(); sfx.tap(); });
+$('musicRow').addEventListener('click', () => { state.music = !state.music; save(); renderSound(); audio(); applyVolumes(); sfx.tap(); scheduleMusic(); });
 $('resetRow').addEventListener('click', () => { sfx.tap(); $('resetConfirm').hidden = false; });
 $('resetNo').addEventListener('click', () => { $('resetConfirm').hidden = true; });
 $('resetYes').addEventListener('click', () => {
@@ -1652,12 +1875,18 @@ $('resetYes').addEventListener('click', () => {
 });
 $('hintBtn').addEventListener('click', () => {
   if (mode !== 'play' || anim) return;
-  if (state.hints > 0) { state.hints--; save(); renderHintBtn(); useHint(); return; }
+  if (state.hints > 0) {
+    state.hints--;
+    if (state.hints === 0) state.freeAt = Date.now() + FREE_HINT_MS;
+    save(); renderHintBtn(); useHint(); return;
+  }
   sfx.tap();
   $('adStep1').hidden = false; $('adStep2').hidden = true; $('adSheet').hidden = false;
+  renderHintBtn();
+  platform.gameplayStop();
 });
 // rewarded video: the portal's SDK on portal builds, a short placeholder on the web build
-$('adCancel').addEventListener('click', () => { $('adSheet').hidden = true; });
+$('adCancel').addEventListener('click', () => { sfx.tap(); $('adSheet').hidden = true; if (mode === 'play') platform.gameplayStart(); });
 $('adWatch').addEventListener('click', async () => {
   if (adBusy) return;
   $('adStep1').hidden = true; $('adStep2').hidden = false;
@@ -1671,6 +1900,7 @@ $('adWatch').addEventListener('click', async () => {
     return;
   }
   $('adSheet').hidden = true;
+  if (mode === 'play') platform.gameplayStart();
   if (mode === 'play' && !anim) useHint();
 });
 
@@ -1680,7 +1910,7 @@ $('adWatch').addEventListener('click', async () => {
 function frameCamera(w, h) {
   const a = w / h;
   camera.aspect = a;
-  camera.fov = a < 1 ? Math.min(78, 40 / a * 0.78) : 40;
+  camera.fov = a < 1 ? Math.min(78, 40 / a * 0.78) : 35;
   camera.position.set(a < 1 ? 1.6 : 3.4, 1.4, 13.5);
   camera.lookAt(LOOK);
   camera.updateProjectionMatrix();
@@ -1742,12 +1972,15 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!reduce) stepMotes(dt);
+  stepRipple(dt);
   if (mode === 'menu') {
     if (!reduce) { piece.quaternion.premultiply(tmpQ.setFromAxisAngle(AY, dt * 0.35)); }
   } else if (mode === 'play') {
     if (anim) stepAnim(dt);
-    else if (!drag && cfg.axes === 'free' && fvel.lengthSq() > 1e-8) { freeRotate(fvel.x, fvel.y); fvel.multiplyScalar(0.9); }
-    else if (!drag && lock && lock !== 'free' && Math.abs(vel) > 1e-4) { nudge(lock, vel); vel *= 0.9; }
+    // glide after release; scaled by frame time so 60, 144 and 165 Hz screens feel the same
+    else if (!drag && cfg.axes === 'free' && fvel.lengthSq() > 1e-8) { const f = dt * 60; freeRotate(fvel.x * f, fvel.y * f); fvel.multiplyScalar(Math.pow(0.9, f)); }
+    else if (!drag && lock && lock !== 'free' && Math.abs(vel) > 1e-4) { const f = dt * 60; nudge(lock, vel * f); vel *= Math.pow(0.9, f); }
     if (dirty) {
       const s = score(); dirty = false; lastScore = s;
       $('pct').textContent = Math.round(s * 100) + '%';
@@ -1781,8 +2014,28 @@ resize();
 renderSound();
 previewLevel(nextUnsolved());
 applyLang();
-goMenu();
+// new players land straight in the first level; returning players get the menu with "Continue"
+if (solvedCount() === 0) startLevel(1); else goMenu();
 requestAnimationFrame(frame);
+
+// portal features once its SDK is up: language, mute setting, cloud save
+platform.onReady(() => {
+  let changed = false;
+  let saved = null; try { saved = localStorage.getItem(STORE + '-lang'); } catch (e) {}
+  const loc = String(platform.locale() || '').toLowerCase().slice(0, 2);
+  if (!saved && loc && I18N[loc] && loc !== lang) { lang = loc; changed = true; }
+  const cloud = platform.getItem(STORE);
+  if (cloud) {
+    let n = 0; try { n = Object.keys(JSON.parse(cloud).solved || {}).length; } catch (e) {}
+    if (n > solvedCount()) {
+      loadState(cloud); try { localStorage.setItem(STORE, cloud); } catch (e) {}
+      renderSound(); renderHintBtn(); changed = true;
+      if (mode === 'menu') previewLevel(nextUnsolved());
+    }
+  } else if (solvedCount() > 0) save();
+  if (changed) applyLang();
+  platform.onMute((m) => { portalMuted = m; applyVolumes(); });
+});
 if (new URLSearchParams(location.search).has('debug')) {
   window.__sm = { startLevel, rot, applyRot, score: () => lastScore, levelConfig, get mode() { return mode; }, state, platform, capture };
 }

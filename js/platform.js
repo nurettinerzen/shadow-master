@@ -10,6 +10,10 @@
 //   platform.rewardedAd(hooks)  resolves true when the player earned the reward,
 //                               false when no ad was shown, 'demo' on the web build
 //   platform.happy()            celebratory moment (CrazyGames uses it for highlights)
+//   platform.onReady(fn)        run fn once the SDK has started (or failed to)
+//   platform.locale()           portal language, e.g. 'de-DE', or null
+//   platform.onMute(fn)         fn(true|false) when the portal mutes or unmutes the game
+//   platform.getItem/setItem    portal cloud save (CrazyGames Data module); null elsewhere
 //
 // hooks = { pause(), resume() } – mute and freeze the game while an ad plays.
 
@@ -31,6 +35,7 @@ const providers = {
     loadingDone() {}, gameplayStart() {}, gameplayStop() {}, happy() {},
     async midgameAd() {},
     async rewardedAd() { return 'demo'; },
+    locale() { return null; }, onMute() {}, getItem() { return null; }, setItem() {},
   },
 
   crazygames: {
@@ -58,6 +63,17 @@ const providers = {
     },
     async midgameAd(hooks) { await this.request('midgame', hooks); },
     async rewardedAd(hooks) { return this.request('rewarded', hooks); },
+    locale() { return safe(() => this.sdk && this.sdk.user.systemInfo.locale) || null; },
+    onMute(fn) {
+      safe(() => {
+        if (!this.sdk) return;
+        const s = this.sdk.game.settings;
+        if (s && typeof s.muteAudio === 'boolean') fn(s.muteAudio);
+        this.sdk.game.addSettingsChangeListener((n) => { if (n && typeof n.muteAudio === 'boolean') fn(n.muteAudio); });
+      });
+    },
+    getItem(k) { return safe(() => this.sdk && this.sdk.data.getItem(k)) ?? null; },
+    setItem(k, v) { safe(() => this.sdk && this.sdk.data.setItem(k, v)); },
   },
 
   poki: {
@@ -85,6 +101,7 @@ const providers = {
       if (paused) hooks.resume();
       return !!ok;
     },
+    locale() { return null; }, onMute() {}, getItem() { return null; }, setItem() {},
   },
 };
 
@@ -107,6 +124,11 @@ export const platform = {
   gameplayStart() { if (playing) return; this.loadingDone(); playing = true; whenReady(() => impl.gameplayStart()); },
   gameplayStop() { if (!playing) return; playing = false; whenReady(() => impl.gameplayStop()); },
   happy() { whenReady(() => impl.happy()); },
+  onReady(fn) { ready.then(fn); },
+  locale() { return isReady ? impl.locale() : null; },
+  onMute(fn) { whenReady(() => impl.onMute(fn)); },
+  getItem(k) { return isReady ? impl.getItem(k) : null; },
+  setItem(k, v) { whenReady(() => impl.setItem(k, v)); },
   async midgameAd(hooks) {
     await ready;
     const wasPlaying = playing;
